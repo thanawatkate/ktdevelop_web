@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { GetAllPortfolios } from "../../../core/use-cases/GetAllPortfolios";
 import { PortfolioRepository } from "../../../infrastructure/repositories/PortfolioRepository";
+import { publicErrorMessage } from "../../../lib/publicError";
 
 const portfolioRepository = new PortfolioRepository();
 const getAllPortfolios = new GetAllPortfolios(portfolioRepository);
@@ -14,12 +15,10 @@ export async function GET() {
       data: portfolios,
     });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Unable to load portfolios.";
-
     return NextResponse.json(
       {
         success: false,
-        error: message,
+        error: publicErrorMessage(error, "Unable to load portfolios."),
       },
       { status: 500 }
     );

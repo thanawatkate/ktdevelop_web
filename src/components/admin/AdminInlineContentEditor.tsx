@@ -2,6 +2,8 @@
 
 import { FormEvent, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
+import { apiFetch } from "../../lib/apiFetch";
 
 type Entries = Record<string, string>;
 
@@ -28,6 +30,8 @@ export function AdminInlineContentEditor({
   initialEntries,
 }: AdminInlineContentEditorProps) {
   const router = useRouter();
+  const t = useTranslations("admin");
+  const translateEnabled = process.env.NEXT_PUBLIC_TRANSLATE_ENABLED === "true";
   const [isOpen, setIsOpen] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [isTranslating, setIsTranslating] = useState(false);
@@ -43,7 +47,7 @@ export function AdminInlineContentEditor({
 
     try {
       // Fetch current Thai content for this section
-      const thResponse = await fetch(`/api/content?locale=th&section=${section}`);
+      const thResponse = await apiFetch(`/api/content?locale=th&section=${section}`);
       const thResult = await thResponse.json();
       if (!thResult.success) throw new Error("Failed to load Thai source content");
 
@@ -57,7 +61,7 @@ export function AdminInlineContentEditor({
         const text = thaiEntries[key];
         if (!text) continue;
 
-        const res = await fetch("/api/admin/translate", {
+        const res = await apiFetch("/api/admin/translate", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ text, sourceLanguage: "th", targetLanguage: "en" }),
@@ -102,7 +106,7 @@ export function AdminInlineContentEditor({
     setIsSaving(true);
 
     try {
-      const response = await fetch("/api/content", {
+      const response = await apiFetch("/api/content", {
         method: "PATCH",
         credentials: "include",
         headers: {
@@ -136,7 +140,7 @@ export function AdminInlineContentEditor({
         onClick={openEditor}
         className="inline-flex items-center rounded-full border border-amber-300 bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700 transition hover:bg-amber-100"
       >
-        Edit {title}
+        {t("edit", { title })}
       </button>
 
       {isOpen ? (
@@ -144,8 +148,8 @@ export function AdminInlineContentEditor({
           <div className="w-full max-w-3xl rounded-2xl bg-white p-6 shadow-2xl">
             <div className="mb-4 flex items-center justify-between">
               <div className="flex items-center gap-3">
-                <h3 className="text-lg font-semibold text-slate-900">Edit {title} ({locale})</h3>
-                {locale === "en" && (
+                <h3 className="text-lg font-semibold text-slate-900">{t("edit", { title })} ({locale})</h3>
+                {locale === "en" && translateEnabled && (
                   <button
                     type="button"
                     onClick={handleTranslateFromThai}
@@ -157,10 +161,10 @@ export function AdminInlineContentEditor({
                         <span className="inline-block h-3 w-3 animate-spin rounded-full border-2 border-emerald-600 border-t-transparent" />
                         {translateProgress
                           ? `${translateProgress.done}/${translateProgress.total}`
-                          : "Translating..."}
+                          : t("translating")}
                       </>
                     ) : (
-                      <>🤖 แปลจากภาษาไทย</>
+                      t("translateFromThai")
                     )}
                   </button>
                 )}
@@ -171,7 +175,7 @@ export function AdminInlineContentEditor({
                 disabled={isTranslating}
                 className="rounded-full px-3 py-1 text-sm text-slate-500 hover:bg-slate-100 disabled:opacity-50"
               >
-                Close
+                {t("close")}
               </button>
             </div>
 

@@ -1,8 +1,11 @@
 import { NextResponse } from "next/server";
 import { writeFile, mkdir } from "fs/promises";
-import { join, extname } from "path";
+import { join } from "path";
 import { randomUUID } from "crypto";
 import { ADMIN_COOKIE_NAME, isSessionAuthorizedByValue } from "../../../../core/security/adminAuth";
+import { extensionForImageMime, matchesImageSignature } from "../../../../lib/uploads";
+import { publicErrorMessage } from "../../../../lib/publicError";
+import { isSameOriginRequest } from "../../../../lib/sameOrigin";
 
 const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 const MAX_SIZE_BYTES = 5 * 1024 * 1024; // 5MB
@@ -27,6 +30,9 @@ export async function POST(request: Request) {
     if (!isAuthorized(request)) {
       return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
     }
+    if (!isSameOriginRequest(request)) {
+      return NextResponse.json({ success: false, error: "Invalid request origin." }, { status: 403 });
+    }
 
     const formData = await request.formData();
     const file = formData.get("file");
@@ -49,17 +55,29 @@ export async function POST(request: Request) {
       );
     }
 
-    const ext = extname(file.name).toLowerCase() || ".jpg";
+    const ext = extensionForImageMime(file.type);
+    if (!ext) {
+      return NextResponse.json(
+        { success: false, error: "Only JPEG, PNG, WebP, and GIF images are allowed." },
+        { status: 400 }
+      );
+    }
     const filename = `${randomUUID()}${ext}`;
     const uploadDir = join(process.cwd(), "public", "uploads");
 
     await mkdir(uploadDir, { recursive: true });
     const buffer = Buffer.from(await file.arrayBuffer());
+    if (!matchesImageSignature(file.type, buffer)) {
+      return NextResponse.json(
+        { success: false, error: "Only JPEG, PNG, WebP, and GIF images are allowed." },
+        { status: 400 }
+      );
+    }
     await writeFile(join(uploadDir, filename), buffer);
 
     return NextResponse.json({ success: true, url: `/uploads/${filename}` });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Upload failed.";
+    const message = publicErrorMessage(error, "Upload failed.");
     return NextResponse.json({ success: false, error: message }, { status: 500 });
   }
 }

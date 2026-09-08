@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { ContentRepository } from "../../../infrastructure/repositories/ContentRepository";
 import { ADMIN_COOKIE_NAME, isSessionAuthorizedByValue } from "../../../core/security/adminAuth";
+import { publicErrorMessage } from "../../../lib/publicError";
+import { isSameOriginRequest } from "../../../lib/sameOrigin";
 
 const contentRepository = new ContentRepository();
 
@@ -57,8 +59,10 @@ export async function GET(request: Request) {
       data: allSections,
     });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Unable to fetch content.";
-    return NextResponse.json({ success: false, error: message }, { status: 500 });
+    return NextResponse.json(
+      { success: false, error: publicErrorMessage(error, "Unable to fetch content.") },
+      { status: 500 }
+    );
   }
 }
 
@@ -72,6 +76,9 @@ export async function PATCH(request: Request) {
   try {
     if (!isAuthorized(request)) {
       return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
+    }
+    if (!isSameOriginRequest(request)) {
+      return NextResponse.json({ success: false, error: "Invalid request origin." }, { status: 403 });
     }
 
     const payload = (await request.json()) as UpdateContentPayload;
@@ -114,7 +121,9 @@ export async function PATCH(request: Request) {
     const updated = await contentRepository.getBySection(locale, section);
     return NextResponse.json({ success: true, locale, section, data: updated });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Unable to update content.";
-    return NextResponse.json({ success: false, error: message }, { status: 500 });
+    return NextResponse.json(
+      { success: false, error: publicErrorMessage(error, "Unable to update content.") },
+      { status: 500 }
+    );
   }
 }

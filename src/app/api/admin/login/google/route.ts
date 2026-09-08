@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server";
 import {
-  ADMIN_ACTOR_COOKIE_NAME,
-  ADMIN_COOKIE_NAME,
+  applyAdminSessionCookies,
   getAdminSessionSecret,
   getAllowedGoogleEmails,
 } from "../../../../../core/security/adminAuth";
 import { isDbAdminEmailAllowed } from "../../../../../core/security/adminUserAuth";
+import { checkRateLimit, getClientIp, RATE_LIMITS } from "../../../../../lib/rateLimit";
+import { isSameOriginRequest } from "../../../../../lib/sameOrigin";
 
 interface GoogleLoginPayload {
   credential?: unknown;
@@ -30,6 +31,18 @@ function isEmailVerified(value: string | boolean | undefined): boolean {
 
 export async function POST(request: Request) {
   try {
+    if (!isSameOriginRequest(request)) {
+      return NextResponse.json({ success: false, error: "Invalid request origin." }, { status: 403 });
+    }
+
+    const clientIp = getClientIp(request);
+    if (!checkRateLimit(`login:${clientIp}`, RATE_LIMITS.adminLogin)) {
+      return NextResponse.json(
+        { success: false, error: "Too many login attempts. Please try again later." },
+        { status: 429 }
+      );
+    }
+
     const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID?.trim() || "";
     if (!clientId) {
       return NextResponse.json(
@@ -38,10 +51,9 @@ export async function POST(request: Request) {
       );
     }
 
-    const sessionSecret = getAdminSessionSecret();
-    if (!sessionSecret) {
+    if (!getAdminSessionSecret()) {
       return NextResponse.json(
-        { success: false, error: "Admin session secret is not configured." },
+        { success: false, error: "Server is not configured for admin login." },
         { status: 500 }
       );
     }
@@ -85,25 +97,9 @@ export async function POST(request: Request) {
     const actor = (tokenInfo.name || email).trim().slice(0, 80) || "admin";
     const response = NextResponse.json({ success: true, message: "Authenticated", actor });
 
-    response.cookies.set({
-      name: ADMIN_COOKIE_NAME,
-      value: sessionSecret,
-      httpOnly: true,
-      sameSite: "strict",
-      secure: process.env.NODE_ENV === "production",
-      path: "/",
-      maxAge: 60 * 60 * 8,
-    });
-
-    response.cookies.set({
-      name: ADMIN_ACTOR_COOKIE_NAME,
-      value: actor,
-      httpOnly: true,
-      sameSite: "strict",
-      secure: process.env.NODE_ENV === "production",
-      path: "/",
-      maxAge: 60 * 60 * 8,
-    });
+    if (!applyAdminSessionCookies(response, actor, request)) {
+      return NextResponse.json({ success: false, error: "Server is not configured for admin login." }, { status: 500 });
+    }
 
     return response;
   } catch {

@@ -10,6 +10,7 @@ import { ContentRepository } from "../../infrastructure/repositories/ContentRepo
 import { PortfolioRepository } from "../../infrastructure/repositories/PortfolioRepository";
 import { cookies } from "next/headers";
 import { getTranslations } from "next-intl/server";
+import { isSessionAuthorizedByValue } from "../../core/security/adminAuth";
 
 export const dynamic = "force-dynamic";
 
@@ -29,15 +30,15 @@ export default async function HomePage({ params }: PageProps) {
 
   const portfolioRepository = new PortfolioRepository();
   const getAllPortfolios = new GetAllPortfolios(portfolioRepository);
-  const portfolios = await getAllPortfolios.execute();
   const contentRepository = new ContentRepository();
   const content = await contentRepository.getAllSections(locale);
   const tContact = await getTranslations({ locale, namespace: "contact" });
   const tFooter = await getTranslations({ locale, namespace: "footer" });
   const tPortfolio = await getTranslations({ locale, namespace: "portfolio" });
-  const expectedToken = process.env.ADMIN_ACCESS_TOKEN?.trim() || "";
+  const tHome = await getTranslations({ locale, namespace: "home" });
   const providedToken = (await cookies()).get("admin_session")?.value?.trim() || "";
-  const isAdmin = Boolean(expectedToken) && expectedToken === providedToken;
+  const isAdmin = isSessionAuthorizedByValue(providedToken);
+  const portfolios = await getAllPortfolios.execute({ includeUnpublished: isAdmin });
 
   return (
     <main className="text-slate-900">
@@ -60,30 +61,29 @@ export default async function HomePage({ params }: PageProps) {
           ) : null}
           <div className="mx-auto max-w-3xl text-center">
             <span className="inline-flex items-center gap-2 rounded-full border border-indigo-500/30 bg-indigo-500/10 px-4 py-1.5 text-xs font-semibold uppercase tracking-[0.2em] text-indigo-300">
-              {content.hero?.badge || "Full-Stack Digital Agency"}
+              {content.hero?.badge || tHome("badge")}
             </span>
             <h1 className="mt-8 text-5xl font-bold tracking-tight text-white sm:text-6xl lg:text-7xl">
-              {content.hero?.title || "Build digital products"}
+              {content.hero?.title || tHome("title")}
               <span className="block bg-gradient-to-r from-indigo-400 to-purple-400 bg-clip-text text-transparent">
-                {content.hero?.titleHighlight || "that last"}
+                {content.hero?.titleHighlight || tHome("titleHighlight")}
               </span>
             </h1>
             <p className="mt-8 text-lg leading-8 text-slate-300 sm:text-xl">
-              {content.hero?.description ||
-                "We design and build enterprise-grade web products — from B2B portals and ERP integrations to data platforms — with clean architecture and proven delivery."}
+              {content.hero?.description || tHome("description")}
             </p>
             <div className="mt-12 flex flex-col items-center gap-4 sm:flex-row sm:justify-center">
               <a
                 href="#portfolio"
                 className="w-full rounded-2xl bg-indigo-600 px-8 py-4 text-sm font-semibold text-white shadow-lg shadow-indigo-500/25 transition hover:bg-indigo-500 sm:w-auto"
               >
-                {content.hero?.viewPortfolio || "View Portfolio"}
+                {content.hero?.viewPortfolio || tHome("viewPortfolio")}
               </a>
               <a
                 href="#contact"
                 className="w-full rounded-2xl border border-white/20 bg-white/5 px-8 py-4 text-sm font-semibold text-white backdrop-blur transition hover:bg-white/10 sm:w-auto"
               >
-                {content.hero?.startProject || "Start a Project"}
+                {content.hero?.startProject || tHome("startProject")}
               </a>
             </div>
           </div>
@@ -111,14 +111,13 @@ export default async function HomePage({ params }: PageProps) {
               </div>
             ) : null}
             <p className="text-sm font-semibold uppercase tracking-[0.3em] text-indigo-600">
-              {content.services?.label || "What We Do"}
+              {content.services?.label || tHome("servicesLabel")}
             </p>
             <h2 className="mt-4 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
-              {content.services?.heading || "End-to-end digital delivery"}
+              {content.services?.heading || tHome("servicesHeading")}
             </h2>
             <p className="mt-4 text-base leading-7 text-slate-600">
-              {content.services?.description ||
-                "From concept to production — we cover every layer of your digital product."}
+              {content.services?.description || tHome("servicesDescription")}
             </p>
           </div>
           {isAdmin ? (
@@ -132,10 +131,10 @@ export default async function HomePage({ params }: PageProps) {
                 >
                   <span className="text-3xl">{content.services?.[`${key}Icon`] || defaultIcon}</span>
                   <h3 className="mt-4 text-base font-semibold text-slate-900">
-                    {content.services?.[`${key}Title`] || "Service"}
+                    {content.services?.[`${key}Title`] || tHome("serviceFallbackTitle")}
                   </h3>
                   <p className="mt-2 text-sm leading-7 text-slate-600">
-                    {content.services?.[`${key}Desc`] || "Description"}
+                    {content.services?.[`${key}Desc`] || tHome("serviceFallbackDescription")}
                   </p>
                 </div>
               ))}
@@ -164,14 +163,13 @@ export default async function HomePage({ params }: PageProps) {
               </div>
             ) : null}
             <p className="text-sm font-semibold uppercase tracking-[0.3em] text-indigo-600">
-              {content.portfolio?.label || "Case Studies"}
+              {content.portfolio?.label || tHome("portfolioLabel")}
             </p>
             <h2 className="mt-4 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
-              {content.portfolio?.heading || "Our work speaks for itself"}
+              {content.portfolio?.heading || tHome("portfolioHeading")}
             </h2>
             <p className="mt-4 text-base leading-7 text-slate-600">
-              {content.portfolio?.description ||
-                "Selected B2B projects spanning ERP modernization, commerce platforms, and logistics systems."}
+              {content.portfolio?.description || tHome("portfolioDescription")}
             </p>
           </div>
           <div className="mt-16">
@@ -210,14 +208,13 @@ export default async function HomePage({ params }: PageProps) {
               </div>
             ) : null}
             <p className="text-sm font-semibold uppercase tracking-[0.3em] text-indigo-600">
-              {content.contact?.label || "Get In Touch"}
+              {content.contact?.label || tHome("contactLabel")}
             </p>
             <h2 className="mt-4 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
-              {content.contact?.heading || "Let's build something great"}
+              {content.contact?.heading || tHome("contactHeading")}
             </h2>
             <p className="mt-4 text-base leading-7 text-slate-600">
-              {content.contact?.description ||
-                "Send your requirements or project brief. We respond within one business day."}
+              {content.contact?.description || tHome("contactDescription")}
             </p>
           </div>
 
@@ -245,12 +242,12 @@ export default async function HomePage({ params }: PageProps) {
                   {tContact("officeLabel")}
                 </p>
                 <h3 className="mt-3 text-xl font-semibold text-slate-900">
-                  {content.contact?.officeCity || "Bangkok, Thailand"}
+                  {content.contact?.officeCity || tHome("officeCity")}
                 </h3>
                 <div className="mt-6 space-y-3 text-sm leading-7 text-slate-600">
-                  <p>{content.contact?.officeHours || "Mon – Fri, 09:00 – 18:00 ICT"}</p>
-                  <p>{content.contact?.officeEmail || "enterprise@ktdevelop.com"}</p>
-                  <p>{content.contact?.officePhone || "+66 2 123 4567"}</p>
+                  <p>{content.contact?.officeHours || tHome("officeHours")}</p>
+                  <p>{content.contact?.officeEmail || tHome("officeEmail")}</p>
+                  <p>{content.contact?.officePhone || tHome("officePhone")}</p>
                 </div>
               </div>
               <div className="relative rounded-3xl border border-slate-200 bg-slate-50 p-8">

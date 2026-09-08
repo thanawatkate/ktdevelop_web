@@ -3,6 +3,7 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { FormCheckbox, FormInput, FormTextarea } from "../forms";
+import { apiFetch } from "../../lib/apiFetch";
 
 interface PortfolioItem {
   id: number;
@@ -51,7 +52,7 @@ export function AdminPortfolioManager() {
     setError(null);
 
     try {
-      const response = await fetch("/api/admin/portfolios", { cache: "no-store" });
+      const response = await apiFetch("/api/admin/portfolios", { cache: "no-store" });
       const result = await response.json();
 
       if (response.status === 401) {
@@ -107,7 +108,7 @@ export function AdminPortfolioManager() {
       const endpoint = editingId ? `/api/admin/portfolios/${editingId}` : "/api/admin/portfolios";
       const method = editingId ? "PUT" : "POST";
 
-      const response = await fetch(endpoint, {
+      const response = await apiFetch(endpoint, {
         method,
         headers: {
           "Content-Type": "application/json",
@@ -140,7 +141,7 @@ export function AdminPortfolioManager() {
     setMessage(null);
 
     try {
-      const response = await fetch(`/api/admin/portfolios/${id}`, {
+      const response = await apiFetch(`/api/admin/portfolios/${id}`, {
         method: "DELETE",
       });
       const result = await response.json();

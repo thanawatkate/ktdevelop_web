@@ -1,13 +1,12 @@
 "use client";
 
-import { useParams, usePathname } from "next/navigation";
+import { usePathname } from "next/navigation";
 import Link from "next/link";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 
 export function LanguageSwitcher() {
-  const params = useParams();
   const pathname = usePathname();
-  const locale = params.locale as string;
+  const locale = useLocale();
   const t = useTranslations("common");
 
   const otherLocale = locale === "th" ? "en" : "th";

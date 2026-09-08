@@ -1,0 +1,9 @@
+# วางไฟล์นี้ใน public_html เฉพาะเมื่อ Setup Node.js App ไม่ได้สร้าง proxy ให้เอง
+# เปลี่ยน PORT ให้ตรงกับพอร์ตที่ cPanel แสดงในหน้า Node.js App
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteRule ^$ http://127.0.0.1:PORT/ [P,L]
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteRule ^(.*)$ http://127.0.0.1:PORT/$1 [P,L]
+</IfModule>

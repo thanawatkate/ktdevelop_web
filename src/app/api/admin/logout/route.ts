@@ -1,30 +1,12 @@
 import { NextResponse } from "next/server";
+import { clearAdminSessionCookies } from "../../../../core/security/adminAuth";
+import { isSameOriginRequest } from "../../../../lib/sameOrigin";
 
-const ADMIN_COOKIE_NAME = "admin_session";
-const ADMIN_ACTOR_COOKIE_NAME = "admin_actor";
-
-export async function POST() {
+export async function POST(request: Request) {
+  if (!isSameOriginRequest(request)) {
+    return NextResponse.json({ success: false, error: "Invalid request origin." }, { status: 403 });
+  }
   const response = NextResponse.json({ success: true });
-
-  response.cookies.set({
-    name: ADMIN_COOKIE_NAME,
-    value: "",
-    httpOnly: true,
-    sameSite: "strict",
-    secure: process.env.NODE_ENV === "production",
-    path: "/",
-    maxAge: 0,
-  });
-
-  response.cookies.set({
-    name: ADMIN_ACTOR_COOKIE_NAME,
-    value: "",
-    httpOnly: true,
-    sameSite: "strict",
-    secure: process.env.NODE_ENV === "production",
-    path: "/",
-    maxAge: 0,
-  });
-
+  clearAdminSessionCookies(response, request);
   return response;
 }

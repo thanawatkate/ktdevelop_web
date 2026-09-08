@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server";
 import {
-  ADMIN_ACTOR_COOKIE_NAME,
-  ADMIN_COOKIE_NAME,
+  applyAdminSessionCookies,
   getAdminSessionSecret,
   sanitizeActor,
 } from "../../../../core/security/adminAuth";
 import { validateDbAdminPasswordLogin } from "../../../../core/security/adminUserAuth";
 import { checkRateLimit, getClientIp, RATE_LIMITS } from "../../../../lib/rateLimit";
+import { publicErrorMessage } from "../../../../lib/publicError";
+import { isSameOriginRequest } from "../../../../lib/sameOrigin";
 
 interface LoginPayload {
   username?: unknown;
@@ -16,6 +17,10 @@ interface LoginPayload {
 
 export async function POST(request: Request) {
   try {
+    if (!isSameOriginRequest(request)) {
+      return NextResponse.json({ success: false, error: "Invalid request origin." }, { status: 403 });
+    }
+
     const clientIp = getClientIp(request);
     if (!checkRateLimit(`login:${clientIp}`, RATE_LIMITS.adminLogin)) {
       return NextResponse.json(
@@ -24,13 +29,9 @@ export async function POST(request: Request) {
       );
     }
 
-    const sessionSecret = getAdminSessionSecret();
-    if (!sessionSecret) {
+    if (!getAdminSessionSecret()) {
       return NextResponse.json(
-        {
-          success: false,
-          error: "Admin session secret is not configured.",
-        },
+        { success: false, error: "Server is not configured for admin login." },
         { status: 500 }
       );
     }
@@ -57,32 +58,16 @@ export async function POST(request: Request) {
       message: "Authenticated",
     });
 
-    response.cookies.set({
-      name: ADMIN_COOKIE_NAME,
-      value: sessionSecret,
-      httpOnly: true,
-      sameSite: "strict",
-      secure: process.env.NODE_ENV === "production",
-      path: "/",
-      maxAge: 60 * 60 * 8,
-    });
-
-    response.cookies.set({
-      name: ADMIN_ACTOR_COOKIE_NAME,
-      value: actor,
-      httpOnly: true,
-      sameSite: "strict",
-      secure: process.env.NODE_ENV === "production",
-      path: "/",
-      maxAge: 60 * 60 * 8,
-    });
+    if (!applyAdminSessionCookies(response, actor, request)) {
+      return NextResponse.json({ success: false, error: "Server is not configured for admin login." }, { status: 500 });
+    }
 
     return response;
   } catch (error) {
     return NextResponse.json(
       {
         success: false,
-        error: error instanceof Error ? error.message : "Invalid request payload.",
+        error: publicErrorMessage(error, "Invalid request payload."),
       },
       { status: 400 }
     );

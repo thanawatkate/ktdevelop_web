@@ -3,6 +3,8 @@
 import { ChangeEvent, FormEvent, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { FormInput, FormTextarea, FormCheckbox } from "../forms";
+import { apiFetch } from "../../lib/apiFetch";
+import { assetUrl } from "../../lib/basePath";
 
 interface PortfolioItem {
   id: number;
@@ -49,7 +51,7 @@ export function AdminInlinePortfolioEditor({ portfolios: initialPortfolios }: Pr
 
   async function fetchPortfolios() {
     try {
-      const res = await fetch("/api/admin/portfolios", { cache: "no-store" });
+      const res = await apiFetch("/api/admin/portfolios", { cache: "no-store" });
       const data = await res.json();
       if (data.success) setPortfolios(data.data as PortfolioItem[]);
     } catch {
@@ -66,7 +68,7 @@ export function AdminInlinePortfolioEditor({ portfolios: initialPortfolios }: Pr
     try {
       const fd = new FormData();
       fd.append("file", file);
-      const res = await fetch("/api/admin/upload", { method: "POST", body: fd });
+      const res = await apiFetch("/api/admin/upload", { method: "POST", body: fd });
       const result = await res.json();
       if (!res.ok || !result.success) throw new Error(result.error || "Upload failed.");
       setForm((p) => ({ ...p, image_url: result.url as string }));
@@ -114,7 +116,7 @@ export function AdminInlinePortfolioEditor({ portfolios: initialPortfolios }: Pr
       const endpoint = editingId ? `/api/admin/portfolios/${editingId}` : "/api/admin/portfolios";
       const method = editingId ? "PUT" : "POST";
 
-      const res = await fetch(endpoint, {
+      const res = await apiFetch(endpoint, {
         method,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -149,7 +151,7 @@ export function AdminInlinePortfolioEditor({ portfolios: initialPortfolios }: Pr
     setMessage(null);
 
     try {
-      const res = await fetch(`/api/admin/portfolios/${id}`, { method: "DELETE" });
+      const res = await apiFetch(`/api/admin/portfolios/${id}`, { method: "DELETE" });
       const result = await res.json();
       if (!res.ok || !result.success) throw new Error(result.error || "Unable to delete portfolio.");
 
@@ -222,7 +224,7 @@ export function AdminInlinePortfolioEditor({ portfolios: initialPortfolios }: Pr
                     {form.image_url ? (
                       <div className="relative mt-2">
                         <img
-                          src={form.image_url}
+                          src={assetUrl(form.image_url)}
                           alt="preview"
                           className="h-36 w-full rounded-xl object-cover"
                         />

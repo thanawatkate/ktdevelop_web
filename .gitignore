@@ -13,9 +13,10 @@ out/
 build/
 dist/
 
-# Env files (allow commit except production)
-.env.production
-**/.env.production
+# Env files
+.env
+.env.*
+!.env.example
 
 # Editor directories
 .vscode/
@@ -45,8 +46,15 @@ tsconfig.tsbuildinfo
 # Coverage
 coverage/
 
+# Sharehost deploy bundles
+dist/
+*.zip
+
 # Uploads / generated files
-public/uploads/
+public/uploads/*
+!public/uploads/.htaccess
+!public/uploads/.gitkeep
+.setup-complete
 
 # Misc
 *.tgz

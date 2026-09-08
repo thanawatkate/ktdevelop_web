@@ -3,6 +3,7 @@
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import { FormInput, FormTextarea } from "../forms";
+import { apiFetch } from "../../lib/apiFetch";
 
 type Entries = Record<string, string>;
 
@@ -58,7 +59,7 @@ export function AdminInlineServicesEditor({ locale, initialEntries }: Props) {
   const cards = parseCards(entries);
 
   async function saveEntries(patch: Entries) {
-    const res = await fetch("/api/content", {
+    const res = await apiFetch("/api/content", {
       method: "PATCH",
       credentials: "include",
       headers: { "Content-Type": "application/json" },
@@ -70,7 +71,7 @@ export function AdminInlineServicesEditor({ locale, initialEntries }: Props) {
   }
 
   async function deleteKeys(keys: string[]) {
-    const res = await fetch("/api/content/keys", {
+    const res = await apiFetch("/api/content/keys", {
       method: "DELETE",
       credentials: "include",
       headers: { "Content-Type": "application/json" },

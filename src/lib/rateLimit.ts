@@ -25,6 +25,10 @@ export const RATE_LIMITS = {
   contactForm: { maxRequests: 10, windowMs: 10 * 60 * 1000 } satisfies RateLimitConfig,
   /** Admin login: 5 attempts per 15 minutes */
   adminLogin: { maxRequests: 5, windowMs: 15 * 60 * 1000 } satisfies RateLimitConfig,
+  /** Web installer: 5 attempts per 15 minutes */
+  webSetup: { maxRequests: 5, windowMs: 15 * 60 * 1000 } satisfies RateLimitConfig,
+  /** Admin translate helper: 30 requests per 10 minutes */
+  translate: { maxRequests: 30, windowMs: 10 * 60 * 1000 } satisfies RateLimitConfig,
 } as const;
 
 /**
@@ -57,12 +61,20 @@ export function checkRateLimit(key: string, config: RateLimitConfig): boolean {
  * Respects X-Forwarded-For for reverse-proxied deployments.
  */
 export function getClientIp(request: Request): string {
-  const forwarded = request.headers.get("x-forwarded-for");
-  if (forwarded) {
-    // x-forwarded-for can be a comma-separated list; the first is the client IP
-    return forwarded.split(",")[0].trim();
+  const realIp = request.headers.get("x-real-ip")?.trim();
+  if (realIp) {
+    return realIp;
   }
-  return request.headers.get("x-real-ip") ?? "unknown";
+
+  const trustProxy = process.env.TRUST_PROXY?.trim().toLowerCase() !== "false";
+  if (trustProxy) {
+    const forwarded = request.headers.get("x-forwarded-for");
+    if (forwarded) {
+      return forwarded.split(",")[0].trim();
+    }
+  }
+
+  return "unknown";
 }
 
 // Periodically prune stale entries to avoid unbounded memory growth
@@ -71,7 +83,19 @@ if (typeof setInterval !== "undefined") {
   setInterval(() => {
     const now = Date.now();
     for (const [key, entry] of store.entries()) {
-      if (entry.timestamps.every((ts) => ts <= now - Math.max(RATE_LIMITS.contactForm.windowMs, RATE_LIMITS.adminLogin.windowMs))) {
+      if (
+        entry.timestamps.every(
+          (ts) =>
+            ts <=
+            now -
+              Math.max(
+                RATE_LIMITS.contactForm.windowMs,
+                RATE_LIMITS.adminLogin.windowMs,
+                RATE_LIMITS.webSetup.windowMs,
+                RATE_LIMITS.translate.windowMs
+              )
+        )
+      ) {
         store.delete(key);
       }
     }

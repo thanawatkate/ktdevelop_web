@@ -2,7 +2,10 @@
 
 import { ChangeEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useLocale, useTranslations } from "next-intl";
 import { FormInput, FormSelect, FormTextarea } from "../forms";
+import { apiFetch } from "../../lib/apiFetch";
+import { assetUrl, withBasePath } from "../../lib/basePath";
 
 interface ContactItem {
   id: number;
@@ -90,6 +93,8 @@ const AVG_LINE_TOP_CLASSES = [
 
 export function AdminContactManager() {
   const router = useRouter();
+  const t = useTranslations("admin");
+  const locale = useLocale();
   const [items, setItems] = useState<ContactItem[]>([]);
   const [query, setQuery] = useState("");
   const [fromDate, setFromDate] = useState("");
@@ -116,6 +121,20 @@ export function AdminContactManager() {
   const [isSavingContact, setIsSavingContact] = useState(false);
   const [isConfirmingBulkDelete, setIsConfirmingBulkDelete] = useState(false);
 
+  function statusLabel(status: ContactItem["status"]): string {
+    if (status === "in_progress") {
+      return t("statusInProgress");
+    }
+    if (status === "closed") {
+      return t("statusClosed");
+    }
+    return t("statusNew");
+  }
+
+  function dateLocale(): string {
+    return locale === "en" ? "en-GB" : "th-TH";
+  }
+
   useEffect(() => {
     void fetchContacts();
   }, [page, fromDate, toDate, statusFilter]);
@@ -130,7 +149,7 @@ export function AdminContactManager() {
 
   async function fetchKpi() {
     try {
-      const response = await fetch("/api/admin/contacts/kpi", { cache: "no-store" });
+      const response = await apiFetch("/api/admin/contacts/kpi", { cache: "no-store" });
       const result = await response.json();
 
       if (response.status === 401) {
@@ -148,7 +167,7 @@ export function AdminContactManager() {
 
   async function fetchTrend(days: 7 | 30) {
     try {
-      const response = await fetch(`/api/admin/contacts/trend?days=${days}`, { cache: "no-store" });
+      const response = await apiFetch(`/api/admin/contacts/trend?days=${days}`, { cache: "no-store" });
       const result = await response.json();
 
       if (response.status === 401) {
@@ -189,7 +208,7 @@ export function AdminContactManager() {
         params.set("status", statusFilter);
       }
 
-      const response = await fetch(`/api/admin/contacts?${params.toString()}`, { cache: "no-store" });
+      const response = await apiFetch(`/api/admin/contacts?${params.toString()}`, { cache: "no-store" });
       const result = await response.json();
 
       if (response.status === 401) {
@@ -222,7 +241,7 @@ export function AdminContactManager() {
     setMessage(null);
 
     try {
-      const response = await fetch(`/api/admin/contacts/${id}`, {
+      const response = await apiFetch(`/api/admin/contacts/${id}`, {
         method: "DELETE",
       });
       const result = await response.json();
@@ -250,7 +269,7 @@ export function AdminContactManager() {
     setMessage(null);
 
     try {
-      const response = await fetch(`/api/admin/contacts/${id}`, {
+      const response = await apiFetch(`/api/admin/contacts/${id}`, {
         method: "PATCH",
         headers: {
           "Content-Type": "application/json",
@@ -299,7 +318,7 @@ export function AdminContactManager() {
     setIsSavingContact(true);
 
     try {
-      const response = await fetch(`/api/admin/contacts/${selectedContact.id}`, {
+      const response = await apiFetch(`/api/admin/contacts/${selectedContact.id}`, {
         method: "PATCH",
         headers: {
           "Content-Type": "application/json",
@@ -365,7 +384,7 @@ export function AdminContactManager() {
     setMessage(null);
 
     try {
-      const response = await fetch("/api/admin/contacts/bulk-delete", {
+      const response = await apiFetch("/api/admin/contacts/bulk-delete", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -434,7 +453,7 @@ export function AdminContactManager() {
 
     const absoluteChange = trendComparison.currentTotal - trendComparison.previousTotal;
     if (changeDisplayMode === "absolute") {
-      return `${absoluteChange >= 0 ? "+" : ""}${absoluteChange} leads`;
+    return `${absoluteChange >= 0 ? "+" : ""}${absoluteChange} ${t("leadsUnit")}`;
     }
 
     if (trendComparison.changePercent === null) {
@@ -448,10 +467,10 @@ export function AdminContactManager() {
     <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
       <div className="flex flex-wrap items-center justify-end gap-3">
         <a
-          href={`/api/admin/contacts/export?q=${encodeURIComponent(query)}&from=${encodeURIComponent(fromDate)}&to=${encodeURIComponent(toDate)}&status=${encodeURIComponent(statusFilter)}`}
+          href={withBasePath(`/api/admin/contacts/export?q=${encodeURIComponent(query)}&from=${encodeURIComponent(fromDate)}&to=${encodeURIComponent(toDate)}&status=${encodeURIComponent(statusFilter)}`)}
           className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
         >
-          Export CSV
+          {t("exportCsv")}
         </a>
       </div>
 
@@ -459,7 +478,7 @@ export function AdminContactManager() {
         <FormInput
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          placeholder="Search by sender, email, subject, message"
+          placeholder={t("searchPlaceholder")}
           containerClassName="min-w-[240px] flex-1"
           inputClassName="rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none transition focus:border-indigo-600"
         />
@@ -467,7 +486,7 @@ export function AdminContactManager() {
           type="submit"
           className="rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-700"
         >
-          Search
+          {t("search")}
         </button>
         <FormInput
           type="date"
@@ -494,7 +513,7 @@ export function AdminContactManager() {
           }}
           className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
         >
-          Clear
+          {t("clear")}
         </button>
         <FormSelect
           id="statusFilter"
@@ -503,33 +522,33 @@ export function AdminContactManager() {
           selectClassName="rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none transition focus:border-indigo-600"
           containerClassName="flex-none"
           options={[
-            { value: "all", label: "All status" },
-            { value: "new", label: "New" },
-            { value: "in_progress", label: "In Progress" },
-            { value: "closed", label: "Closed" },
+            { value: "all", label: t("allStatus") },
+            { value: "new", label: t("statusNew") },
+            { value: "in_progress", label: t("statusInProgress") },
+            { value: "closed", label: t("statusClosed") },
           ]}
         />
       </form>
 
       <div className="mt-4 grid gap-2.5 sm:grid-cols-2 xl:grid-cols-5">
         <div className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-3">
-          <p className="text-[11px] uppercase tracking-[0.16em] text-slate-500">Total</p>
+          <p className="text-[11px] uppercase tracking-[0.16em] text-slate-500">{t("kpiTotal")}</p>
           <p className="mt-1 text-xl font-semibold text-slate-900">{kpi.total}</p>
         </div>
         <div className="rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 py-3">
-          <p className="text-[11px] uppercase tracking-[0.16em] text-indigo-600">New</p>
+          <p className="text-[11px] uppercase tracking-[0.16em] text-indigo-600">{t("statusNew")}</p>
           <p className="mt-1 text-xl font-semibold text-indigo-700">{kpi.newCount}</p>
         </div>
         <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3">
-          <p className="text-[11px] uppercase tracking-[0.16em] text-amber-600">In Progress</p>
+          <p className="text-[11px] uppercase tracking-[0.16em] text-amber-600">{t("statusInProgress")}</p>
           <p className="mt-1 text-xl font-semibold text-amber-700">{kpi.inProgressCount}</p>
         </div>
         <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-3">
-          <p className="text-[11px] uppercase tracking-[0.16em] text-emerald-600">Closed</p>
+          <p className="text-[11px] uppercase tracking-[0.16em] text-emerald-600">{t("statusClosed")}</p>
           <p className="mt-1 text-xl font-semibold text-emerald-700">{kpi.closedCount}</p>
         </div>
         <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-3">
-          <p className="text-[11px] uppercase tracking-[0.16em] text-rose-600">Overdue New</p>
+          <p className="text-[11px] uppercase tracking-[0.16em] text-rose-600">{t("kpiOverdue")}</p>
           <p className="mt-1 text-xl font-semibold text-rose-700">{kpi.overdueNewCount}</p>
           <p className="mt-0.5 text-[11px] text-rose-700/80">SLA ≥ {SLA_DAYS}d</p>
         </div>
@@ -538,14 +557,14 @@ export function AdminContactManager() {
       <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50/60 p-3.5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <p className="text-sm font-medium text-slate-800">Lead trend</p>
+            <p className="text-sm font-medium text-slate-800">{t("leadTrend")}</p>
             {trendComparison ? (
               <p className="mt-0.5 text-xs text-slate-600">
-                Current: <span className="font-semibold text-slate-800">{trendComparison.currentTotal}</span>
+                {t("trendCurrent")}: <span className="font-semibold text-slate-800">{trendComparison.currentTotal}</span>
                 {" · "}
-                Previous: <span className="font-semibold text-slate-800">{trendComparison.previousTotal}</span>
+                {t("trendPrevious")}: <span className="font-semibold text-slate-800">{trendComparison.previousTotal}</span>
                 {" · "}
-                Change:{" "}
+                {t("trendChange")}:{" "}
                 <span
                   className={
                     trendComparison.changePercent === null
@@ -562,16 +581,16 @@ export function AdminContactManager() {
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <a
-              href={`/api/admin/contacts/trend/export?days=${trendWindow}&window=current`}
+              href={withBasePath(`/api/admin/contacts/trend/export?days=${trendWindow}&window=current`)}
               className="rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-xs font-medium text-indigo-700 transition hover:bg-indigo-100"
             >
-              Export current
+              {t("exportCurrent")}
             </a>
             <a
-              href={`/api/admin/contacts/trend/export?days=${trendWindow}&window=previous`}
+              href={withBasePath(`/api/admin/contacts/trend/export?days=${trendWindow}&window=previous`)}
               className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 transition hover:bg-slate-50"
             >
-              Export previous
+              {t("exportPrevious")}
             </a>
             <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 text-xs font-medium">
               <button
@@ -622,7 +641,7 @@ export function AdminContactManager() {
 
         <div className="mt-3">
           {trend.length === 0 ? (
-            <p className="text-sm text-slate-500">No trend data available.</p>
+            <p className="text-sm text-slate-500">{t("noTrend")}</p>
           ) : (
             (() => {
               const maxValue = Math.max(1, ...trend.map((item) => item.total));
@@ -660,7 +679,7 @@ export function AdminContactManager() {
             checked={items.length > 0 && items.every((item) => selectedIds.includes(item.id))}
             onChange={toggleSelectAll}
           />
-          Select all on page
+          {t("selectAll")}
         </label>
 
         <button
@@ -669,17 +688,17 @@ export function AdminContactManager() {
           disabled={selectedIds.length === 0 || isLoading}
           className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2 text-sm font-medium text-rose-700 transition hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-60"
         >
-          Delete selected ({selectedIds.length})
+          {t("deleteSelected", { count: selectedIds.length })}
         </button>
       </div>
 
       {error ? <p className="mt-3 text-sm text-rose-600">{error}</p> : null}
       {message ? <p className="mt-3 text-sm text-emerald-700">{message}</p> : null}
 
-      {isLoading ? <p className="mt-3 text-sm text-slate-500">Loading contacts...</p> : null}
+      {isLoading ? <p className="mt-3 text-sm text-slate-500">{t("loadingContacts")}</p> : null}
 
       {!isLoading && items.length === 0 ? (
-        <p className="mt-3 text-sm text-slate-500">No contacts found for this filter.</p>
+        <p className="mt-3 text-sm text-slate-500">{t("noContacts")}</p>
       ) : null}
 
       {!isLoading && items.length > 0 ? (
@@ -691,13 +710,13 @@ export function AdminContactManager() {
                   <th className="py-2.5 pr-3 font-medium">
                     <span className="sr-only">Select</span>
                   </th>
-                  <th className="py-2.5 pr-3 font-medium">Name</th>
-                  <th className="py-2.5 pr-3 font-medium">Email</th>
-                  <th className="py-2.5 pr-3 font-medium">Subject</th>
-                  <th className="py-2.5 pr-3 font-medium">Status</th>
-                  <th className="py-2.5 pr-3 font-medium">SLA</th>
-                  <th className="py-2.5 pr-3 font-medium">Date</th>
-                  <th className="py-2.5 font-medium">Actions</th>
+                  <th className="py-2.5 pr-3 font-medium">{t("colName")}</th>
+                  <th className="py-2.5 pr-3 font-medium">{t("colEmail")}</th>
+                  <th className="py-2.5 pr-3 font-medium">{t("colSubject")}</th>
+                  <th className="py-2.5 pr-3 font-medium">{t("colStatus")}</th>
+                  <th className="py-2.5 pr-3 font-medium">{t("colSla")}</th>
+                  <th className="py-2.5 pr-3 font-medium">{t("colDate")}</th>
+                  <th className="py-2.5 font-medium">{t("colActions")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -720,7 +739,7 @@ export function AdminContactManager() {
                       <td className="max-w-[200px] truncate py-2.5 pr-3 text-slate-700">{item.subject}</td>
                       <td className="py-2.5 pr-3">
                         <span className={`inline-flex rounded-full border px-2 py-0.5 text-xs font-medium ${getStatusPillClass(item.status)}`}>
-                          {item.status === "in_progress" ? "In Progress" : item.status === "closed" ? "Closed" : "New"}
+                          {statusLabel(item.status)}
                         </span>
                       </td>
                       <td className="py-2.5 pr-3 text-xs text-slate-600">
@@ -733,7 +752,7 @@ export function AdminContactManager() {
                         )}
                       </td>
                       <td className="whitespace-nowrap py-2.5 pr-3 text-xs text-slate-500">
-                        {new Date(item.created_at).toLocaleDateString("en-GB", {
+                        {new Date(item.created_at).toLocaleDateString(dateLocale(), {
                           day: "numeric",
                           month: "short",
                           year: "2-digit",
@@ -746,27 +765,27 @@ export function AdminContactManager() {
                             onChange={(event) =>
                               void handleStatusUpdate(item.id, event.target.value as "new" | "in_progress" | "closed")
                             }
-                            title="Lead status"
-                            aria-label="Lead status"
+                            title={t("leadStatus")}
+                            aria-label={t("leadStatus")}
                             className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-medium text-slate-700 outline-none transition focus:border-indigo-600"
                           >
-                            <option value="new">New</option>
-                            <option value="in_progress">In Progress</option>
-                            <option value="closed">Closed</option>
+                            <option value="new">{t("statusNew")}</option>
+                            <option value="in_progress">{t("statusInProgress")}</option>
+                            <option value="closed">{t("statusClosed")}</option>
                           </select>
                           <button
                             type="button"
                             onClick={() => setSelectedContact(item)}
                             className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 transition hover:bg-slate-100"
                           >
-                            View
+                            {t("view")}
                           </button>
                           <button
                             type="button"
                             onClick={() => handleDelete(item.id)}
                             className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-medium text-rose-700 transition hover:bg-rose-100"
                           >
-                            Delete
+                            {t("delete")}
                           </button>
                         </div>
                       </td>
@@ -796,7 +815,7 @@ export function AdminContactManager() {
                       <div className="flex flex-wrap items-center gap-2">
                         <p className="text-sm font-semibold text-slate-900">{item.sender_name}</p>
                         <span className={`inline-flex rounded-full border px-2 py-0.5 text-[11px] font-medium ${getStatusPillClass(item.status)}`}>
-                          {item.status === "in_progress" ? "In Progress" : item.status === "closed" ? "Closed" : "New"}
+                          {statusLabel(item.status)}
                         </span>
                         {slaAlert ? (
                           <span className="inline-flex rounded-full border border-rose-200 bg-rose-50 px-2 py-0.5 text-[11px] font-medium text-rose-700">
@@ -813,27 +832,27 @@ export function AdminContactManager() {
                           onChange={(event) =>
                             void handleStatusUpdate(item.id, event.target.value as "new" | "in_progress" | "closed")
                           }
-                          title="Lead status"
-                          aria-label="Lead status"
+                          title={t("leadStatus")}
+                          aria-label={t("leadStatus")}
                           className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-medium text-slate-700 outline-none transition focus:border-indigo-600"
                         >
-                          <option value="new">New</option>
-                          <option value="in_progress">In Progress</option>
-                          <option value="closed">Closed</option>
+                          <option value="new">{t("statusNew")}</option>
+                          <option value="in_progress">{t("statusInProgress")}</option>
+                          <option value="closed">{t("statusClosed")}</option>
                         </select>
                         <button
                           type="button"
                           onClick={() => setSelectedContact(item)}
                           className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 transition hover:bg-slate-100"
                         >
-                          View
+                          {t("view")}
                         </button>
                         <button
                           type="button"
                           onClick={() => handleDelete(item.id)}
                           className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-medium text-rose-700 transition hover:bg-rose-100"
                         >
-                          Delete
+                          {t("delete")}
                         </button>
                       </div>
                     </div>
@@ -852,31 +871,30 @@ export function AdminContactManager() {
           disabled={page === 1 || isLoading}
           className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
         >
-          Previous
+          {t("previous")}
         </button>
-        <span className="text-xs text-slate-500">Page {page}</span>
+        <span className="text-xs text-slate-500">{t("page", { page })}</span>
         <button
           type="button"
           onClick={() => setPage((prev) => prev + 1)}
           disabled={isLoading || page >= meta.totalPages}
           className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
         >
-          Next
+          {t("next")}
         </button>
       </div>
 
       <p className="mt-1.5 text-right text-xs text-slate-500">
-        Total {meta.total} submissions · {meta.totalPages} page(s)
+        {t("totalSubmissions", { total: meta.total, pages: meta.totalPages })}
       </p>
 
       {isConfirmingBulkDelete ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4">
           <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-panel">
-            <p className="text-sm font-semibold uppercase tracking-[0.2em] text-rose-600">Confirm Deletion</p>
-            <h3 className="mt-2 text-lg font-semibold text-slate-900">Delete selected contacts?</h3>
+            <p className="text-sm font-semibold uppercase tracking-[0.2em] text-rose-600">{t("confirmDeletion")}</p>
+            <h3 className="mt-2 text-lg font-semibold text-slate-900">{t("deleteSelectedTitle")}</h3>
             <p className="mt-2 text-sm text-slate-600">
-              You are about to permanently delete {selectedIds.length} contact submission(s). This action cannot be
-              undone.
+              {t("deleteSelectedBody", { count: selectedIds.length })}
             </p>
 
             <div className="mt-5 flex justify-end gap-2">
@@ -885,14 +903,14 @@ export function AdminContactManager() {
                 onClick={() => setIsConfirmingBulkDelete(false)}
                 className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
               >
-                Cancel
+                {t("cancel")}
               </button>
               <button
                 type="button"
                 onClick={handleBulkDelete}
                 className="rounded-lg bg-rose-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-rose-700"
               >
-                Confirm Delete
+                {t("confirmDelete")}
               </button>
             </div>
           </div>
@@ -904,10 +922,10 @@ export function AdminContactManager() {
           <div className="flex h-screen max-h-[90vh] w-full max-w-2xl flex-col rounded-2xl border border-slate-200 bg-white shadow-panel md:p-0">
             <div className="flex flex-shrink-0 items-start justify-between gap-4 border-b border-slate-200 p-6">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.2em] text-indigo-600">Edit Contact</p>
+                <p className="text-xs font-semibold uppercase tracking-[0.2em] text-indigo-600">{t("editContact")}</p>
                 <h3 className="mt-1 text-lg font-semibold text-slate-900">#{selectedContact.id}</h3>
                 <p className="mt-1 text-sm text-slate-600">
-                  Submitted: {new Date(selectedContact.created_at).toLocaleString()}
+                  {t("submitted")}: {new Date(selectedContact.created_at).toLocaleString(dateLocale())}
                 </p>
               </div>
               <button
@@ -915,7 +933,7 @@ export function AdminContactManager() {
                 onClick={() => setSelectedContact(null)}
                 className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50"
               >
-                Close
+                {t("close")}
               </button>
             </div>
 
@@ -923,7 +941,7 @@ export function AdminContactManager() {
               <div className="grid gap-4 md:grid-cols-2">
               <FormInput
                 id="editSenderName"
-                label="Name"
+                label={t("colName")}
                 value={selectedContact.sender_name}
                 onChange={(event) => updateSelectedContactField("sender_name", event.target.value)}
                 containerClassName="w-full"
@@ -931,7 +949,7 @@ export function AdminContactManager() {
               <FormInput
                 id="editEmail"
                 type="email"
-                label="Email"
+                label={t("colEmail")}
                 value={selectedContact.email}
                 onChange={(event) => updateSelectedContactField("email", event.target.value)}
                 containerClassName="w-full"
@@ -939,7 +957,7 @@ export function AdminContactManager() {
               <FormInput
                 id="editPhone"
                 type="text"
-                label="Phone"
+                label={t("phone")}
                 value={selectedContact.phone || ""}
                 onChange={(event) => updateSelectedContactField("phone", event.target.value || null)}
                 containerClassName="w-full"
@@ -947,7 +965,7 @@ export function AdminContactManager() {
               <FormInput
                 id="editLineId"
                 type="text"
-                label="Line ID"
+                label={t("lineId")}
                 value={selectedContact.line_id || ""}
                 onChange={(event) => updateSelectedContactField("line_id", event.target.value || null)}
                 containerClassName="w-full"
@@ -955,7 +973,7 @@ export function AdminContactManager() {
               <FormInput
                 id="editFacebookUrl"
                 type="text"
-                label="Facebook URL"
+                label={t("facebookUrl")}
                 value={selectedContact.facebook_url || ""}
                 onChange={(event) => updateSelectedContactField("facebook_url", event.target.value || null)}
                 containerClassName="w-full"
@@ -963,7 +981,7 @@ export function AdminContactManager() {
               <FormInput
                 id="editInstagramHandle"
                 type="text"
-                label="Instagram"
+                label={t("instagram")}
                 value={selectedContact.instagram_handle || ""}
                 onChange={(event) => updateSelectedContactField("instagram_handle", event.target.value || null)}
                 containerClassName="w-full"
@@ -971,7 +989,7 @@ export function AdminContactManager() {
               <FormInput
                 id="editSubject"
                 type="text"
-                label="Subject"
+                label={t("colSubject")}
                 value={selectedContact.subject}
                 onChange={(event) => updateSelectedContactField("subject", event.target.value)}
                 containerClassName="md:col-span-2 w-full"
@@ -979,7 +997,7 @@ export function AdminContactManager() {
 
               <div className="md:col-span-2">
                 <label htmlFor="editStatus" className="block text-sm font-medium text-slate-900">
-                  Status
+                  {t("colStatus")}
                 </label>
                 <select
                   id="editStatus"
@@ -989,15 +1007,15 @@ export function AdminContactManager() {
                   }
                   className="mt-2 w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900 outline-none transition focus:bg-white focus:border-indigo-600"
                 >
-                  <option value="new">New</option>
-                  <option value="in_progress">In Progress</option>
-                  <option value="closed">Closed</option>
+                  <option value="new">{t("statusNew")}</option>
+                  <option value="in_progress">{t("statusInProgress")}</option>
+                  <option value="closed">{t("statusClosed")}</option>
                 </select>
               </div>
 
               <FormTextarea
                 id="editMessage"
-                label="Message"
+                label={t("message")}
                 rows={7}
                 value={selectedContact.message}
                 onChange={(event) => updateSelectedContactField("message", event.target.value)}
@@ -1007,12 +1025,12 @@ export function AdminContactManager() {
 
               {selectedContact.file_url ? (
                 <a
-                  href={selectedContact.file_url}
+                  href={assetUrl(selectedContact.file_url)}
                   target="_blank"
                   rel="noreferrer"
                   className="mt-4 inline-block text-sm font-medium text-indigo-600 hover:text-indigo-700"
                 >
-                  Open attached file
+                  {t("openFile")}
                 </a>
               ) : null}
             </div>
@@ -1023,7 +1041,7 @@ export function AdminContactManager() {
                 onClick={() => setSelectedContact(null)}
                 className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
               >
-                Cancel
+                {t("cancel")}
               </button>
               <button
                 type="button"
@@ -1031,7 +1049,7 @@ export function AdminContactManager() {
                 disabled={isSavingContact}
                 className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
               >
-                {isSavingContact ? "Saving..." : "Save Changes"}
+                {isSavingContact ? t("saving") : t("saveChanges")}
               </button>
             </div>
           </div>

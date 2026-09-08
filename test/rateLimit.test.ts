@@ -19,6 +19,16 @@ describe('Rate Limiter', () => {
     expect(checkRateLimit(ip, config)).toBe(false);
   });
 
+  it('prefers x-real-ip over x-forwarded-for', () => {
+    const req = new Request('http://localhost', {
+      headers: {
+        'x-real-ip': '198.51.100.1',
+        'x-forwarded-for': '203.0.113.195, 70.41.3.18',
+      },
+    });
+    expect(getClientIp(req)).toBe('198.51.100.1');
+  });
+
   it('extracts client IP from x-forwarded-for header', () => {
     const req = new Request('http://localhost', {
       headers: { 'x-forwarded-for': '203.0.113.195, 70.41.3.18' },

@@ -3,6 +3,7 @@
 import { ChangeEvent, FormEvent, useState } from "react";
 import { useTranslations } from "next-intl";
 import { FormInput, FormTextarea } from "../forms";
+import { apiFetch } from "../../lib/apiFetch";
 
 interface FormErrors {
   senderName?: string;
@@ -150,6 +151,8 @@ export function ContactForm() {
     }
 
     const payload = new FormData();
+    const honeypot = (event.currentTarget.elements.namedItem("website") as HTMLInputElement | null)?.value ?? "";
+    payload.append("website", honeypot);
     payload.append("sender_name", formState.senderName);
     payload.append("email", formState.email);
     payload.append("subject", formState.subject);
@@ -168,7 +171,7 @@ export function ContactForm() {
     setIsSubmitting(true);
 
     try {
-      const response = await fetch("/api/contact", {
+      const response = await apiFetch("/api/contact", {
         method: "POST",
         body: payload,
       });
@@ -192,7 +195,11 @@ export function ContactForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-6 rounded-3xl border border-slate-200 bg-white p-8 shadow-sm">
+    <form onSubmit={handleSubmit} className="relative space-y-6 rounded-3xl border border-slate-200 bg-white p-8 shadow-sm">
+      <div className="absolute -left-[9999px] h-0 w-0 overflow-hidden" aria-hidden="true">
+        <label htmlFor="website">Website</label>
+        <input id="website" name="website" type="text" tabIndex={-1} autoComplete="off" />
+      </div>
       <div className="grid gap-6 md:grid-cols-2">
         <FormInput
           id="senderName"

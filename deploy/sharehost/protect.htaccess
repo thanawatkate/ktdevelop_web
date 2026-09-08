@@ -1,0 +1,14 @@
+# Extra protection if this app directory is ever placed inside public_html.
+<IfModule mod_authz_core.c>
+  <FilesMatch "^(\.env.*|\.setup-complete|app\.js|server\.js|package\.json|package-lock\.json)$">
+    Require all denied
+  </FilesMatch>
+</IfModule>
+<IfModule !mod_authz_core.c>
+  <FilesMatch "^(\.env.*|\.setup-complete|app\.js|server\.js|package\.json|package-lock\.json)$">
+    Order allow,deny
+    Deny from all
+  </FilesMatch>
+</IfModule>
+RedirectMatch 404 ^/node_modules/
+RedirectMatch 404 /\.git

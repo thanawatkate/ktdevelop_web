@@ -3,11 +3,14 @@
 import Link from "next/link";
 import { ReactNode, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import { useLocale, useTranslations } from "next-intl";
+import { apiFetch } from "../../lib/apiFetch";
+import { getBasePath } from "../../lib/basePath";
 
 const NAV_ITEMS = [
-  { href: "/admin/contacts", label: "Contacts" },
-  { href: "/admin/settings", label: "Settings" },
-] as const;
+  { href: "/admin/contacts", key: "contacts" as const },
+  { href: "/admin/settings", key: "settings" as const },
+];
 
 interface AdminShellProps {
   children: ReactNode;
@@ -16,17 +19,28 @@ interface AdminShellProps {
 export function AdminShell({ children }: AdminShellProps) {
   const pathname = usePathname();
   const router = useRouter();
+  const locale = useLocale();
+  const t = useTranslations("admin");
+  const tCommon = useTranslations("common");
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+
+  const otherLocale = locale === "th" ? "en" : "th";
+  const otherLanguage = locale === "th" ? tCommon("english") : tCommon("thai");
 
   async function handleLogout() {
     setIsLoggingOut(true);
     try {
-      await fetch("/api/admin/logout", { method: "POST" });
+      await apiFetch("/api/admin/logout", { method: "POST", credentials: "include" });
       router.replace("/admin/login");
       router.refresh();
     } catch {
       setIsLoggingOut(false);
     }
+  }
+
+  function switchLanguage() {
+    document.cookie = `NEXT_LOCALE=${otherLocale}; Path=${getBasePath() || "/"}; Max-Age=31536000; SameSite=Lax`;
+    router.refresh();
   }
 
   function isActive(href: string) {
@@ -38,7 +52,7 @@ export function AdminShell({ children }: AdminShellProps) {
       <aside className="hidden w-56 shrink-0 flex-col border-r border-slate-200 bg-white lg:flex">
         <div className="border-b border-slate-200 px-5 py-5">
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-indigo-600">KT Develop</p>
-          <p className="mt-1 text-lg font-semibold tracking-tight text-slate-900">Admin</p>
+          <p className="mt-1 text-lg font-semibold tracking-tight text-slate-900">{t("title")}</p>
         </div>
 
         <nav className="flex flex-1 flex-col gap-1 p-3">
@@ -54,18 +68,26 @@ export function AdminShell({ children }: AdminShellProps) {
                     : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
                 }`}
               >
-                {item.label}
+                {t(item.key)}
               </Link>
             );
           })}
         </nav>
 
         <div className="space-y-2 border-t border-slate-200 p-3">
+          <button
+            type="button"
+            onClick={switchLanguage}
+            className="w-full rounded-xl px-3 py-2 text-left text-sm font-medium text-slate-600 transition hover:bg-slate-50 hover:text-slate-900"
+            title={t("switchLanguage")}
+          >
+            {otherLanguage}
+          </button>
           <Link
             href="/"
             className="block rounded-xl px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-50 hover:text-slate-900"
           >
-            View website
+            {t("viewWebsite")}
           </Link>
           <button
             type="button"
@@ -73,7 +95,7 @@ export function AdminShell({ children }: AdminShellProps) {
             disabled={isLoggingOut}
             className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-left text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            {isLoggingOut ? "Signing out..." : "Logout"}
+            {isLoggingOut ? t("loggingOut") : t("logout")}
           </button>
         </div>
       </aside>
@@ -82,12 +104,20 @@ export function AdminShell({ children }: AdminShellProps) {
         <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur lg:hidden">
           <div className="flex items-center justify-between gap-3 px-4 py-3">
             <div>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-indigo-600">Admin</p>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-indigo-600">{t("title")}</p>
               <p className="text-sm font-semibold text-slate-900">KT Develop</p>
             </div>
             <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={switchLanguage}
+                className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
+                title={t("switchLanguage")}
+              >
+                {otherLanguage}
+              </button>
               <Link href="/" className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50">
-                Site
+                {t("website")}
               </Link>
               <button
                 type="button"
@@ -95,7 +125,7 @@ export function AdminShell({ children }: AdminShellProps) {
                 disabled={isLoggingOut}
                 className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
               >
-                {isLoggingOut ? "..." : "Logout"}
+                {isLoggingOut ? "..." : t("logout")}
               </button>
             </div>
           </div>
@@ -112,7 +142,7 @@ export function AdminShell({ children }: AdminShellProps) {
                       : "bg-slate-100 text-slate-600 hover:bg-slate-200"
                   }`}
                 >
-                  {item.label}
+                  {t(item.key)}
                 </Link>
               );
             })}

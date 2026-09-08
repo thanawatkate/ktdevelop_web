@@ -1,29 +1,38 @@
 "use client";
 
 import Link from "next/link";
-import { useTranslations } from "next-intl";
+import { useTranslations, useLocale } from "next-intl";
+import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { LanguageSwitcher } from "../i18n";
-
-const navLinks = [
-  { href: "#home", labelKey: "home" },
-  { href: "#services", labelKey: "services" },
-  { href: "#portfolio", labelKey: "portfolio" },
-  { href: "#contact", labelKey: "contact" },
-] as const;
+import { withBasePath } from "../../lib/basePath";
 
 export function SiteHeader() {
   const t = useTranslations("navigation");
+  const locale = useLocale();
+  const pathname = usePathname();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const homePath = locale === "th" ? "/" : `/${locale}`;
+  const navLinks = [
+    { href: withBasePath(`${homePath}#home`), labelKey: "home" },
+    { href: withBasePath(`${homePath}#services`), labelKey: "services" },
+    { href: withBasePath(`${homePath}#portfolio`), labelKey: "portfolio" },
+    { href: withBasePath(`${homePath}#contact`), labelKey: "contact" },
+  ] as const;
+
+  const onHome = pathname === "/" || pathname === "/th" || pathname === "/en";
 
   function handleAnchorClick(e: React.MouseEvent<HTMLAnchorElement>, href: string) {
-    if (href.startsWith("#")) {
-      e.preventDefault();
+    const hashIndex = href.indexOf("#");
+    if (hashIndex < 0 || !onHome) {
       setMobileMenuOpen(false);
-      const el = document.querySelector(href);
-      if (el) {
-        el.scrollIntoView({ behavior: "smooth", block: "start" });
-      }
+      return;
+    }
+    e.preventDefault();
+    setMobileMenuOpen(false);
+    const el = document.querySelector(href.slice(hashIndex));
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth", block: "start" });
     }
   }
 
@@ -31,14 +40,13 @@ export function SiteHeader() {
     <header className="sticky top-0 z-40 border-b border-white/10 bg-slate-950/90 backdrop-blur">
       <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-4 lg:px-8">
         <a
-          href="#home"
-          onClick={(e) => handleAnchorClick(e, "#home")}
+          href={withBasePath(`${homePath}#home`)}
+          onClick={(e) => handleAnchorClick(e, withBasePath(`${homePath}#home`))}
           className="text-lg font-bold tracking-tight text-white transition hover:text-indigo-300"
         >
           KT Develop
         </a>
 
-        {/* Desktop Navigation */}
         <nav className="hidden items-center gap-1 md:flex sm:gap-2">
           {navLinks.map(({ href, labelKey }) => (
             <a
@@ -61,13 +69,12 @@ export function SiteHeader() {
           </div>
         </nav>
 
-        {/* Mobile Actions: Language Switcher + Hamburger Toggle */}
         <div className="flex items-center gap-2 md:hidden">
           <LanguageSwitcher />
           <button
             type="button"
             onClick={() => setMobileMenuOpen((prev) => !prev)}
-            aria-label="Toggle navigation menu"
+            aria-label={t("home")}
             aria-expanded={mobileMenuOpen}
             className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-slate-300 transition hover:bg-white/10 hover:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
           >
@@ -84,7 +91,6 @@ export function SiteHeader() {
         </div>
       </div>
 
-      {/* Mobile Drawer Menu */}
       {mobileMenuOpen && (
         <div className="border-t border-white/10 bg-slate-950/95 px-6 py-5 backdrop-blur md:hidden">
           <nav className="flex flex-col space-y-2">

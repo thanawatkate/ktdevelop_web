@@ -2,6 +2,9 @@
   "name": "ktdevelop",
   "version": "0.1.0",
   "private": true,
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "dev": "next dev",
     "predev:3007": "node ./scripts/free-port.js 3007",
@@ -23,7 +26,8 @@
     "db:seed:content": "dotenv -e .env -- node src/scripts/seed-content.js",
     "db:seed:admin": "dotenv -e .env -- node src/scripts/seed-admin.js",
     "db:migrate:create": "db-migrate create",
-    "db:migrate:prod": "db-migrate up --env production"
+    "db:migrate:prod": "dotenv -e .env -- db-migrate up --env production",
+    "pack:sharehost": "node scripts/pack-sharehost.js"
   },
   "dependencies": {
     "@types/bcryptjs": "^2.4.6",
@@ -32,6 +36,7 @@
     "mysql2": "^3.15.2",
     "next": "^15.3.0",
     "next-intl": "^4.9.1",
+    "nodemailer": "^10.0.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0"
   },
@@ -41,6 +46,7 @@
     "@testing-library/react": "^16.3.2",
     "@testing-library/user-event": "^14.6.1",
     "@types/node": "^24.6.0",
+    "@types/nodemailer": "^8.0.1",
     "@types/react": "^19.1.2",
     "@types/react-dom": "^19.1.2",
     "autoprefixer": "^10.4.21",

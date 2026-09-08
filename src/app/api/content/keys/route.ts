@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { ContentRepository } from "../../../../infrastructure/repositories/ContentRepository";
 import { ADMIN_COOKIE_NAME, isSessionAuthorizedByValue } from "../../../../core/security/adminAuth";
+import { publicErrorMessage } from "../../../../lib/publicError";
+import { isSameOriginRequest } from "../../../../lib/sameOrigin";
 
 const contentRepository = new ContentRepository();
 
@@ -23,6 +25,9 @@ export async function DELETE(request: Request) {
   try {
     if (!isAuthorized(request)) {
       return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
+    }
+    if (!isSameOriginRequest(request)) {
+      return NextResponse.json({ success: false, error: "Invalid request origin." }, { status: 403 });
     }
 
     const payload = (await request.json()) as { locale?: unknown; section?: unknown; keys?: unknown };
@@ -49,7 +54,9 @@ export async function DELETE(request: Request) {
 
     return NextResponse.json({ success: true });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Unable to delete keys.";
-    return NextResponse.json({ success: false, error: message }, { status: 500 });
+    return NextResponse.json(
+      { success: false, error: publicErrorMessage(error, "Unable to delete keys.") },
+      { status: 500 }
+    );
   }
 }

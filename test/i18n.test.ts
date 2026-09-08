@@ -17,10 +17,16 @@ describe('i18n Messages Integrity', () => {
     expect(en.portfolio.emptyDescription).toBeTruthy();
   });
 
-  it('th.json and en.json have matching top-level keys', () => {
-    const thKeys = Object.keys(th).sort();
-    const enKeys = Object.keys(en).sort();
-    expect(thKeys).toEqual(enKeys);
+  it('th.json and en.json have matching nested keys', () => {
+    function collectKeys(value: unknown, prefix = ''): string[] {
+      if (!value || typeof value !== 'object' || Array.isArray(value)) {
+        return prefix ? [prefix] : [];
+      }
+      return Object.entries(value as Record<string, unknown>).flatMap(([key, nested]) =>
+        collectKeys(nested, prefix ? `${prefix}.${key}` : key)
+      );
+    }
+    expect(collectKeys(th).sort()).toEqual(collectKeys(en).sort());
   });
 
   it('navigation keys match between th and en', () => {

@@ -4,6 +4,8 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, ChangeEvent } from "react";
 import { useTranslations } from "next-intl";
 import { FormInput, FormTextarea, FormCheckbox } from "../forms";
+import { apiFetch } from "../../lib/apiFetch";
+import { assetUrl } from "../../lib/basePath";
 
 interface PortfolioItem {
   id: number;
@@ -39,7 +41,7 @@ export function AdminPortfolioGrid({ portfolios: initialPortfolios }: Props) {
 
   async function fetchPortfolios() {
     try {
-      const res = await fetch("/api/admin/portfolios", { cache: "no-store" });
+      const res = await apiFetch("/api/admin/portfolios", { cache: "no-store" });
       const data = await res.json();
       if (data.success) setPortfolios(data.data as PortfolioItem[]);
     } catch { /* ignore */ }
@@ -67,7 +69,7 @@ export function AdminPortfolioGrid({ portfolios: initialPortfolios }: Props) {
     try {
       const fd = new FormData();
       fd.append("file", file);
-      const res = await fetch("/api/admin/upload", { method: "POST", body: fd });
+      const res = await apiFetch("/api/admin/upload", { method: "POST", body: fd });
       const result = await res.json();
       if (!res.ok || !result.success) throw new Error(result.error || "Upload failed.");
       setEditingItem((p) => p ? { ...p, form: { ...p.form, image_url: result.url as string } } : p);
@@ -84,7 +86,7 @@ export function AdminPortfolioGrid({ portfolios: initialPortfolios }: Props) {
     setIsSaving(true);
     setError(null);
     try {
-      const res = await fetch(`/api/admin/portfolios/${editingItem.id}`, {
+      const res = await apiFetch(`/api/admin/portfolios/${editingItem.id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -111,7 +113,7 @@ export function AdminPortfolioGrid({ portfolios: initialPortfolios }: Props) {
     setDeletingId(id);
     setError(null);
     try {
-      const res = await fetch(`/api/admin/portfolios/${id}`, { method: "DELETE" });
+      const res = await apiFetch(`/api/admin/portfolios/${id}`, { method: "DELETE" });
       const result = await res.json();
       if (!res.ok || !result.success) throw new Error(result.error || "Unable to delete.");
       setConfirmDeleteId(null);
@@ -179,7 +181,7 @@ export function AdminPortfolioGrid({ portfolios: initialPortfolios }: Props) {
             <div className="relative aspect-[4/3] overflow-hidden bg-slate-100">
               {portfolio.image_url ? (
                 <img
-                  src={portfolio.image_url}
+                  src={assetUrl(portfolio.image_url)}
                   alt={portfolio.title}
                   className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
                 />
@@ -231,7 +233,7 @@ export function AdminPortfolioGrid({ portfolios: initialPortfolios }: Props) {
                 <label className="block text-sm font-medium text-slate-900">Image</label>
                 {editingItem.form.image_url ? (
                   <div className="relative mt-2">
-                    <img src={editingItem.form.image_url} alt="preview" className="h-36 w-full rounded-xl object-cover" />
+                    <img src={assetUrl(editingItem.form.image_url)} alt="preview" className="h-36 w-full rounded-xl object-cover" />
                     <button
                       type="button"
                       onClick={() => setEditingItem((p) => p ? { ...p, form: { ...p.form, image_url: "" } } : p)}

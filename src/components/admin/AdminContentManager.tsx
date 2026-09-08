@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { AdminInlineContentEditor } from "./AdminInlineContentEditor";
+import { apiFetch } from "../../lib/apiFetch";
 
 type Entries = Record<string, string>;
 
@@ -28,7 +29,7 @@ export function AdminContentManager() {
 
       try {
         const url = `/api/content?locale=${selectedLocale}&section=${selectedSection}`;
-        const response = await fetch(url);
+        const response = await apiFetch(url);
         const result = await response.json();
 
         if (!response.ok || !result.success) {

@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { Portfolio } from "../../infrastructure/repositories/PortfolioRepository";
+import { assetUrl } from "../../lib/basePath";
 
 interface PortfolioGridProps {
   portfolios: Portfolio[];
@@ -49,7 +50,7 @@ export function PortfolioGrid({ portfolios, translations }: PortfolioGridProps) 
           <div className="relative aspect-[4/3] overflow-hidden bg-slate-100">
             {portfolio.image_url ? (
               <img
-                src={portfolio.image_url}
+                src={assetUrl(portfolio.image_url)}
                 alt={portfolio.title}
                 className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
               />

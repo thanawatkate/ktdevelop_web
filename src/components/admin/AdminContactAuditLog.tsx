@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { FormInput } from "../forms";
+import { apiFetch } from "../../lib/apiFetch";
+import { withBasePath } from "../../lib/basePath";
 
 interface ContactStatusAuditItem {
   id: number;
@@ -41,7 +43,7 @@ export function AdminContactAuditLog() {
         params.set("contactId", contactIdFilter);
       }
 
-      const response = await fetch(`/api/admin/contacts/audits?${params.toString()}`, { cache: "no-store" });
+      const response = await apiFetch(`/api/admin/contacts/audits?${params.toString()}`, { cache: "no-store" });
       const result = await response.json();
 
       if (response.status === 401) {
@@ -78,7 +80,7 @@ export function AdminContactAuditLog() {
     <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
       <div className="flex flex-wrap items-center justify-end gap-3">
         <a
-          href={`/api/admin/contacts/audits/export?contactId=${encodeURIComponent(contactIdFilter)}`}
+          href={withBasePath(`/api/admin/contacts/audits/export?contactId=${encodeURIComponent(contactIdFilter)}`)}
           className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
         >
           Export CSV
