@@ -56,7 +56,7 @@ Setup Node.js App:
 | Node.js version | 20 ขึ้นไป |
 | Application mode | Production |
 | Application root | `webapp` (ห้ามขึ้นต้นด้วย `/` อย่าใส่ `/webapp`) |
-| Application URL | `ktdevelop.com/webapp` |
+| Application URL | `ktdevelop.com` (ช่อง path หลังโดเมนเว้นว่าง) |
 | Application startup file | `index.js` (DirectAdmin) หรือ `app.js` |
 
 โฟลเดอร์แอปต้องมีอยู่แล้วใน home เช่น `/home/ktdevelo/webapp`  
@@ -75,14 +75,14 @@ CloudLinux จะสร้าง `node_modules` เป็น symlink ไป virt
 - `COOKIE_SECURE=false` (ถ้าเปิด HTTPS แล้วค่อยเปลี่ยนเป็น `true`)
 - `SETUP_SECRET` สุ่มอย่างน้อย 12 ตัว
 - `ADMIN_SESSION_SECRET` สุ่มอย่างน้อย 16 ตัว
-- `NEXT_PUBLIC_BASE_PATH=/webapp`
-- `NEXT_PUBLIC_SITE_URL=http://ktdevelop.com/webapp`
+- `NEXT_PUBLIC_BASE_PATH=` (เว้นว่าง หรือไม่ต้องใส่ตัวแปรนี้เลย)
+- `NEXT_PUBLIC_SITE_URL=http://ktdevelop.com`
 
 แล้วกด **Restart**
 
 ## 6. ติดตั้งผ่านเว็บ
 
-เปิด `http://ktdevelop.com/webapp/setup`
+เปิด `http://ktdevelop.com/setup`
 
 กรอก MySQL จากขั้นตอนที่ 1 แล้วสร้างบัญชีแอดมิน  
 ระบบจะเขียน `.env` สร้างตาราง และใส่คอนเทนต์เริ่มต้น
@@ -90,13 +90,13 @@ CloudLinux จะสร้าง `node_modules` เป็น symlink ไป virt
 ถ้าขึ้นว่าแอปเขียน `.env` ไม่ได้ ให้ chmod โฟลเดอร์แอปเป็น 775 แล้ว Restart แล้วลองใหม่  
 หรือใส่ `DB_HOST` `DB_PORT` `DB_USER` `DB_PASSWORD` `DB_NAME` ใน environment ของ cPanel แทน
 
-หลังติดตั้งสำเร็จให้ Restart แอปอีกครั้ง แล้วเข้า `http://ktdevelop.com/webapp/admin/login`
+หลังติดตั้งสำเร็จให้ Restart แอปอีกครั้ง แล้วเข้า `http://ktdevelop.com/admin/login`
 
 ## 7. ตรวจว่าขึ้นจริง
 
-- หน้าแรกเปิดที่ `http://ktdevelop.com/webapp`
-- `http://ktdevelop.com/webapp/api/health` ได้ `{ "ok": true }`
-- `/webapp/admin` ส่งไปหน้า login
+- หน้าแรกเปิดที่ `http://ktdevelop.com`
+- `http://ktdevelop.com/api/health` ได้ `{ "ok": true }`
+- `/admin` ส่งไปหน้า login
 - อัปโหลดไฟล์ในแอดมินแล้วรูปโชว์
 
 ## ถ้าติดปัญหา
@@ -108,9 +108,11 @@ CloudLinux จะสร้าง `node_modules` เป็น symlink ไป virt
 ดู `passenger-error.log` ในโฟลเดอร์แอป และ log ของ Node.js App  
 ถ้าเขียนว่าหา `next` ไม่เจอ ให้ลบโฟลเดอร์ `node_modules` แล้วกด Run NPM Install  
 
-**เปิด `/webapp` แล้ว 404 หรือ CSS หาย**  
-แพ็กเกจนี้ build แบบ `basePath=/webapp` แล้ว ต้องใช้ zip ใหม่จาก `npm run pack:sharehost`  
-ใน environment ต้องมี `NEXT_PUBLIC_BASE_PATH=/webapp` แล้ว Restart
+**เปิดหน้าเว็บแล้ว 404 หรือ CSS หาย**  
+แพ็กเกจนี้ build ให้รันที่ root โดเมน (`http://ktdevelop.com/`) ต้องใช้ zip ใหม่จาก `npm run pack:sharehost`  
+ใน environment ต้อง**ไม่มี** `NEXT_PUBLIC_BASE_PATH=/webapp` (ลบทิ้งหรือเว้นว่าง) แล้ว Restart  
+ถ้าเคยตั้งแอปไว้ที่ `ktdevelop.com/webapp` ให้แก้ Application URL เป็น `ktdevelop.com` (path ว่าง)  
+ถ้ายังเห็นหน้าเก่าของโฮสต์ ให้ย้าย `index.html` / `index.php` เดิมออกจาก `public_html`
 
 **เชื่อม MySQL ไม่ได้**  
 ใช้ host `localhost` ชื่อ database/user แบบเต็มจาก cPanel และ user ถูกผูกกับ database แล้ว

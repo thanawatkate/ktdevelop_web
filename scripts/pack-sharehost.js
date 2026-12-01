@@ -104,17 +104,17 @@ function makeZip(fromDir, toFile) {
 }
 
 const skipBuild = process.env.PACK_SKIP_BUILD === "1";
-if (!process.env.NEXT_PUBLIC_BASE_PATH) {
-  process.env.NEXT_PUBLIC_BASE_PATH = "/webapp";
+if (process.env.NEXT_PUBLIC_BASE_PATH === undefined) {
+  process.env.NEXT_PUBLIC_BASE_PATH = "";
 }
 if (!process.env.NEXT_PUBLIC_SITE_URL) {
-  process.env.NEXT_PUBLIC_SITE_URL = "http://ktdevelop.com/webapp";
+  process.env.NEXT_PUBLIC_SITE_URL = "http://ktdevelop.com";
 }
 if (!skipBuild) {
-  console.log(`Building Next.js production bundle with basePath=${process.env.NEXT_PUBLIC_BASE_PATH} ...`);
+  console.log(`Building Next.js production bundle with basePath=${process.env.NEXT_PUBLIC_BASE_PATH || "(root)"} ...`);
   run("npm", ["run", "build"]);
 } else {
-  console.warn("PACK_SKIP_BUILD=1: using existing .next. It must already be built with NEXT_PUBLIC_BASE_PATH=/webapp.");
+  console.warn("PACK_SKIP_BUILD=1: using existing .next. It must already be built with the same NEXT_PUBLIC_BASE_PATH.");
 }
 
 const nextDir = path.join(root, ".next");

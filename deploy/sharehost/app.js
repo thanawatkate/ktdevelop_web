@@ -17,11 +17,11 @@ if (!process.env.TRUST_PROXY) {
 if (!process.env.HOSTNAME) {
   process.env.HOSTNAME = "127.0.0.1";
 }
-if (!process.env.NEXT_PUBLIC_BASE_PATH) {
-  process.env.NEXT_PUBLIC_BASE_PATH = "/webapp";
+if (process.env.NEXT_PUBLIC_BASE_PATH === undefined) {
+  process.env.NEXT_PUBLIC_BASE_PATH = "";
 }
 if (!process.env.NEXT_PUBLIC_SITE_URL) {
-  process.env.NEXT_PUBLIC_SITE_URL = "http://ktdevelop.com/webapp";
+  process.env.NEXT_PUBLIC_SITE_URL = "http://ktdevelop.com";
 }
 
 const basePath = String(process.env.NEXT_PUBLIC_BASE_PATH || "").replace(/\/$/, "");

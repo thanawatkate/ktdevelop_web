@@ -4,5 +4,5 @@ COOKIE_SECURE=false
 NEXT_TELEMETRY_DISABLED=1
 SETUP_SECRET=replace-with-12-plus-chars
 ADMIN_SESSION_SECRET=replace-with-16-plus-chars
-NEXT_PUBLIC_BASE_PATH=/webapp
-NEXT_PUBLIC_SITE_URL=http://ktdevelop.com/webapp
+NEXT_PUBLIC_BASE_PATH=
+NEXT_PUBLIC_SITE_URL=http://ktdevelop.com
