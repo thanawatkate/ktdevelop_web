@@ -1,3 +1,4 @@
+import { denyUnlessAdminSession } from "../../../../../core/security/adminSession";
 import { NextResponse } from "next/server";
 import { ContactRepository } from "../../../../../infrastructure/repositories/ContactRepository";
 
@@ -12,6 +13,8 @@ function parseId(value: string): number | null {
 }
 
 export async function DELETE(_request: Request, context: { params: Promise<{ id: string }> }) {
+  const denied = await denyUnlessAdminSession();
+  if (denied) return denied;
   try {
     const { id: idParam } = await context.params;
     const id = parseId(idParam);
@@ -56,6 +59,8 @@ function readCookieValue(cookieHeader: string | null, cookieName: string): strin
 }
 
 export async function PATCH(request: Request, context: { params: Promise<{ id: string }> }) {
+  const denied = await denyUnlessAdminSession();
+  if (denied) return denied;
   try {
     const { id: idParam } = await context.params;
     const id = parseId(idParam);

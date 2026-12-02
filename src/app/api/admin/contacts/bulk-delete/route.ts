@@ -1,3 +1,4 @@
+import { denyUnlessAdminSession } from "../../../../../core/security/adminSession";
 import { NextResponse } from "next/server";
 import { ContactRepository } from "../../../../../infrastructure/repositories/ContactRepository";
 
@@ -8,6 +9,8 @@ interface BulkDeletePayload {
 }
 
 export async function POST(request: Request) {
+  const denied = await denyUnlessAdminSession();
+  if (denied) return denied;
   try {
     const payload = (await request.json()) as BulkDeletePayload;
     const ids = Array.isArray(payload.ids)

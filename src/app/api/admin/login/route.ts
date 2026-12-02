@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
 import {
   applyAdminSessionCookies,
+  applyPending2faCookie,
   getAdminSessionSecret,
   sanitizeActor,
 } from "../../../../core/security/adminAuth";
-import { validateDbAdminPasswordLogin } from "../../../../core/security/adminUserAuth";
+import { authenticateDbAdminPassword } from "../../../../core/security/adminUserAuth";
 import { checkRateLimit, getClientIp, RATE_LIMITS } from "../../../../lib/rateLimit";
 import { publicErrorMessage } from "../../../../lib/publicError";
 import { isSameOriginRequest } from "../../../../lib/sameOrigin";
@@ -41,9 +42,9 @@ export async function POST(request: Request) {
     const password = typeof payload.password === "string" ? payload.password : "";
     const actor = sanitizeActor(payload.actor || username);
 
-    const passwordOk = Boolean(username && password && (await validateDbAdminPasswordLogin(username, password)));
+    const user = username && password ? await authenticateDbAdminPassword(username, password) : null;
 
-    if (!passwordOk) {
+    if (!user) {
       return NextResponse.json(
         {
           success: false,
@@ -53,12 +54,20 @@ export async function POST(request: Request) {
       );
     }
 
+    if (user.totp_enabled) {
+      const pending = NextResponse.json({ success: true, requires2fa: true });
+      if (!applyPending2faCookie(pending, user.id, actor, request)) {
+        return NextResponse.json({ success: false, error: "Server is not configured for admin login." }, { status: 500 });
+      }
+      return pending;
+    }
+
     const response = NextResponse.json({
       success: true,
       message: "Authenticated",
     });
 
-    if (!applyAdminSessionCookies(response, actor, request)) {
+    if (!applyAdminSessionCookies(response, actor, user.id, Number(user.session_version), request)) {
       return NextResponse.json({ success: false, error: "Server is not configured for admin login." }, { status: 500 });
     }
 

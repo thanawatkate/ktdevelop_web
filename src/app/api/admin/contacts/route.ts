@@ -1,3 +1,4 @@
+import { denyUnlessAdminSession } from "../../../../core/security/adminSession";
 import { NextResponse } from "next/server";
 import { ContactRepository } from "../../../../infrastructure/repositories/ContactRepository";
 
@@ -12,6 +13,8 @@ function parseStatus(value: string): "all" | "new" | "in_progress" | "closed" {
 }
 
 export async function GET(request: Request) {
+  const denied = await denyUnlessAdminSession();
+  if (denied) return denied;
   try {
     const { searchParams } = new URL(request.url);
     const search = searchParams.get("q") || "";

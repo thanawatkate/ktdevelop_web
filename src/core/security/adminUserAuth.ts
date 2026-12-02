@@ -1,16 +1,11 @@
 import bcrypt from "bcryptjs";
-import { RowDataPacket } from "mysql2";
-import { dbPool } from "../../infrastructure/db";
+import {
+  findActiveAdminByEmail,
+  findActiveAdminByLogin,
+  type AdminUserRecord,
+} from "../../infrastructure/repositories/AdminUserRepository";
 
 const BCRYPT_ROUNDS = 12;
-
-interface AdminUserRow extends RowDataPacket {
-  id: number;
-  username: string;
-  email: string;
-  password_hash: string;
-  is_active: number;
-}
 
 /**
  * Hashes a plaintext password using bcrypt.
@@ -20,42 +15,45 @@ export async function hashPassword(plaintext: string): Promise<string> {
   return bcrypt.hash(plaintext, BCRYPT_ROUNDS);
 }
 
-export async function validateDbAdminPasswordLogin(usernameOrEmail: string, password: string): Promise<boolean> {
-  const normalized = usernameOrEmail.trim().toLowerCase();
-  if (!normalized || !password) {
-    return false;
-  }
+let dummyHashPromise: Promise<string> | null = null;
 
-  const [rows] = await dbPool.query<AdminUserRow[]>(
-    `SELECT id, username, email, password_hash, is_active
-     FROM admin_users
-     WHERE is_active = 1 AND (LOWER(username) = ? OR LOWER(email) = ?)
-     LIMIT 1`,
-    [normalized, normalized]
-  );
-
-  if (!rows.length) {
-    // Run a dummy bcrypt compare to prevent user-enumeration via timing
-    await bcrypt.compare(password, "$2b$12$invalidhashpaddingtopreventienumeation00000000000000000");
-    return false;
-  }
-
-  return bcrypt.compare(password, rows[0].password_hash);
+/** A real cost-12 hash (computed once) so unknown-user logins take as long as real ones. */
+function getDummyHash(): Promise<string> {
+  dummyHashPromise ??= hashPassword("dummy-password-for-timing-equalization");
+  return dummyHashPromise;
 }
 
-export async function isDbAdminEmailAllowed(email: string): Promise<boolean> {
-  const normalized = email.trim().toLowerCase();
-  if (!normalized) {
+export async function verifyAdminPassword(user: AdminUserRecord, password: string): Promise<boolean> {
+  if (!password) {
     return false;
   }
+  return bcrypt.compare(password, user.password_hash);
+}
 
-  const [rows] = await dbPool.query<RowDataPacket[]>(
-    `SELECT id
-     FROM admin_users
-     WHERE is_active = 1 AND LOWER(email) = ?
-     LIMIT 1`,
-    [normalized]
-  );
+/** Returns the active admin user when the password matches, otherwise null. */
+export async function authenticateDbAdminPassword(
+  usernameOrEmail: string,
+  password: string
+): Promise<AdminUserRecord | null> {
+  const normalized = usernameOrEmail.trim().toLowerCase();
+  if (!normalized || !password) {
+    return null;
+  }
 
-  return rows.length > 0;
+  const user = await findActiveAdminByLogin(normalized);
+  if (!user) {
+    // Run a dummy bcrypt compare to prevent user-enumeration via timing
+    await bcrypt.compare(password, await getDummyHash());
+    return null;
+  }
+
+  return (await bcrypt.compare(password, user.password_hash)) ? user : null;
+}
+
+export async function findDbAdminByEmail(email: string): Promise<AdminUserRecord | null> {
+  const normalized = email.trim().toLowerCase();
+  if (!normalized) {
+    return null;
+  }
+  return findActiveAdminByEmail(normalized);
 }

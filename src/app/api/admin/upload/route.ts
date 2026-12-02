@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { writeFile, mkdir } from "fs/promises";
 import { join } from "path";
 import { randomUUID } from "crypto";
-import { ADMIN_COOKIE_NAME, isSessionAuthorizedByValue } from "../../../../core/security/adminAuth";
+import { requireAdminSession } from "../../../../core/security/adminSession";
 import { extensionForImageMime, matchesImageSignature } from "../../../../lib/uploads";
 import { publicErrorMessage } from "../../../../lib/publicError";
 import { isSameOriginRequest } from "../../../../lib/sameOrigin";
@@ -10,24 +10,13 @@ import { isSameOriginRequest } from "../../../../lib/sameOrigin";
 const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 const MAX_SIZE_BYTES = 5 * 1024 * 1024; // 5MB
 
-function readCookieValue(cookieHeader: string | null, cookieName: string): string | null {
-  if (!cookieHeader) return null;
-  for (const part of cookieHeader.split(";")) {
-    const p = part.trim();
-    if (p.startsWith(`${cookieName}=`)) return decodeURIComponent(p.slice(cookieName.length + 1)).trim();
-  }
-  return null;
-}
-
-function isAuthorized(request: Request): boolean {
-  const cookie = readCookieValue(request.headers.get("cookie"), ADMIN_COOKIE_NAME);
-  const bearer = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "").trim() || null;
-  return isSessionAuthorizedByValue(bearer || cookie);
+async function isAuthorized(): Promise<boolean> {
+  return (await requireAdminSession()) !== null;
 }
 
 export async function POST(request: Request) {
   try {
-    if (!isAuthorized(request)) {
+    if (!(await isAuthorized())) {
       return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
     }
     if (!isSameOriginRequest(request)) {

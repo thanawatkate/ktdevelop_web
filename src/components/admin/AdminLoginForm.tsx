@@ -1,10 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import Script from "next/script";
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { apiFetch } from "../../lib/apiFetch";
+import { apiErrorMessage } from "./apiErrorMessage";
 
 declare global {
   interface Window {
@@ -37,6 +39,9 @@ export function AdminLoginForm() {
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [step, setStep] = useState<"password" | "2fa">("password");
+  const [twoFaCode, setTwoFaCode] = useState("");
+  const [useRecovery, setUseRecovery] = useState(false);
 
   const googleEnabled = Boolean(GOOGLE_CLIENT_ID);
 
@@ -55,6 +60,11 @@ export function AdminLoginForm() {
       const result = await response.json();
       if (!response.ok || !result.success) {
         throw new Error(result.error || t("loginGoogleError"));
+      }
+
+      if (result.requires2fa) {
+        setStep("2fa");
+        return;
       }
 
       router.replace("/admin");
@@ -93,6 +103,37 @@ export function AdminLoginForm() {
     googleInitializedRef.current = true;
   }, [googleEnabled]);
 
+  async function handleSubmit2fa(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError(null);
+    setIsSubmitting(true);
+
+    try {
+      const response = await apiFetch("/api/admin/login/2fa", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(useRecovery ? { recoveryCode: twoFaCode } : { code: twoFaCode }),
+      });
+
+      const result = await response.json().catch(() => null);
+      if (!response.ok || !result?.success) {
+        if (result?.code === "pending_expired") {
+          setStep("password");
+        }
+        setError(apiErrorMessage(t, result, "genericError"));
+        return;
+      }
+
+      router.replace("/admin");
+      router.refresh();
+    } catch {
+      setError(t("genericError"));
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
@@ -109,6 +150,11 @@ export function AdminLoginForm() {
       const result = await response.json();
       if (!response.ok || !result.success) {
         throw new Error(result.error || t("loginError"));
+      }
+
+      if (result.requires2fa) {
+        setStep("2fa");
+        return;
       }
 
       router.replace("/admin");
@@ -164,6 +210,60 @@ export function AdminLoginForm() {
             </div>
           )}
 
+          {step === "2fa" ? (
+            <form onSubmit={handleSubmit2fa} className="space-y-5">
+              <div>
+                <h2 className="text-lg font-semibold text-white">{t("login2faTitle")}</h2>
+                <p className="mt-1 text-sm text-slate-400">{useRecovery ? t("loginRecoveryCode") : t("login2faSubtitle")}</p>
+              </div>
+              <input
+                id="twofa-code"
+                type="text"
+                value={twoFaCode}
+                onChange={(e) => setTwoFaCode(e.target.value)}
+                className="w-full rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-white placeholder-slate-500 outline-none transition focus:border-indigo-500 focus:bg-white/10"
+                placeholder={useRecovery ? "xxxxx-xxxxx" : "123456"}
+                aria-label={useRecovery ? t("loginRecoveryCode") : t("login2faCode")}
+                autoComplete="one-time-code"
+                inputMode={useRecovery ? "text" : "numeric"}
+                autoFocus
+                required
+              />
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                className="w-full rounded-xl bg-indigo-600 py-3 text-sm font-semibold text-white shadow-lg shadow-indigo-600/30 transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {isSubmitting ? t("loginSubmitting") : t("login2faSubmit")}
+              </button>
+              <div className="flex flex-col items-center gap-2 text-sm">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setUseRecovery((v) => !v);
+                    setTwoFaCode("");
+                    setError(null);
+                  }}
+                  className="text-indigo-300 hover:text-indigo-200"
+                >
+                  {useRecovery ? t("loginUseAuthenticator") : t("loginUseRecovery")}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStep("password");
+                    setTwoFaCode("");
+                    setUseRecovery(false);
+                    setError(null);
+                  }}
+                  className="text-slate-400 hover:text-slate-200"
+                >
+                  {t("loginBack")}
+                </button>
+              </div>
+            </form>
+          ) : (
+          <>
           <form onSubmit={handleSubmit} className="space-y-5">
             <div>
               <label htmlFor="username" className="mb-2 block text-sm font-medium text-slate-300">
@@ -260,6 +360,12 @@ export function AdminLoginForm() {
             </button>
           </form>
 
+          <div className="mt-4 text-center">
+            <Link href="/admin/forgot-password" className="text-sm text-indigo-300 hover:text-indigo-200">
+              {t("forgotLink")}
+            </Link>
+          </div>
+
           {googleEnabled ? (
             <>
               <div className="my-5 flex items-center gap-3">
@@ -272,6 +378,8 @@ export function AdminLoginForm() {
               </div>
             </>
           ) : null}
+          </>
+          )}
         </div>
 
         <p className="mt-6 text-center text-xs text-slate-600">KT Develop &mdash; Admin Panel</p>

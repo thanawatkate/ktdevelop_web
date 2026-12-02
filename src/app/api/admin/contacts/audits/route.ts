@@ -1,9 +1,12 @@
+import { denyUnlessAdminSession } from "../../../../../core/security/adminSession";
 import { NextResponse } from "next/server";
 import { ContactRepository } from "../../../../../infrastructure/repositories/ContactRepository";
 
 const contactRepository = new ContactRepository();
 
 export async function GET(request: Request) {
+  const denied = await denyUnlessAdminSession();
+  if (denied) return denied;
   try {
     const { searchParams } = new URL(request.url);
     const limit = Number(searchParams.get("limit") || "20");

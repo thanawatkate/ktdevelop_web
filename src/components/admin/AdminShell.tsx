@@ -10,6 +10,7 @@ import { getBasePath } from "../../lib/basePath";
 const NAV_ITEMS = [
   { href: "/admin/contacts", key: "contacts" as const },
   { href: "/admin/settings", key: "settings" as const },
+  { href: "/admin/security", key: "security" as const },
 ];
 
 interface AdminShellProps {

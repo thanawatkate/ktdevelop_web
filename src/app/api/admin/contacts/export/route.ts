@@ -1,3 +1,4 @@
+import { denyUnlessAdminSession } from "../../../../../core/security/adminSession";
 import { ContactRepository } from "../../../../../infrastructure/repositories/ContactRepository";
 
 const contactRepository = new ContactRepository();
@@ -16,6 +17,8 @@ function escapeCsvValue(value: string): string {
 }
 
 export async function GET(request: Request) {
+  const denied = await denyUnlessAdminSession();
+  if (denied) return denied;
   try {
     const { searchParams } = new URL(request.url);
     const search = searchParams.get("q") || "";

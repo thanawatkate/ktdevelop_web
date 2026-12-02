@@ -1,3 +1,4 @@
+import { denyUnlessAdminSession } from "../../../../../core/security/adminSession";
 import { NextResponse } from "next/server";
 import { ContactRepository } from "../../../../../infrastructure/repositories/ContactRepository";
 
@@ -18,6 +19,8 @@ function parseDays(raw: string | null): number {
 }
 
 export async function GET(request: Request) {
+  const denied = await denyUnlessAdminSession();
+  if (denied) return denied;
   try {
     const { searchParams } = new URL(request.url);
     const days = parseDays(searchParams.get("days"));

@@ -1,29 +1,18 @@
 import { NextResponse } from "next/server";
 import { ContentRepository } from "../../../../infrastructure/repositories/ContentRepository";
-import { ADMIN_COOKIE_NAME, isSessionAuthorizedByValue } from "../../../../core/security/adminAuth";
+import { requireAdminSession } from "../../../../core/security/adminSession";
 import { publicErrorMessage } from "../../../../lib/publicError";
 import { isSameOriginRequest } from "../../../../lib/sameOrigin";
 
 const contentRepository = new ContentRepository();
 
-function readCookieValue(cookieHeader: string | null, cookieName: string): string | null {
-  if (!cookieHeader) return null;
-  for (const part of cookieHeader.split(";")) {
-    const p = part.trim();
-    if (p.startsWith(`${cookieName}=`)) return decodeURIComponent(p.slice(cookieName.length + 1)).trim();
-  }
-  return null;
-}
-
-function isAuthorized(request: Request): boolean {
-  const cookie = readCookieValue(request.headers.get("cookie"), ADMIN_COOKIE_NAME);
-  const bearer = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "").trim() || null;
-  return isSessionAuthorizedByValue(bearer || cookie);
+async function isAuthorized(): Promise<boolean> {
+  return (await requireAdminSession()) !== null;
 }
 
 export async function DELETE(request: Request) {
   try {
-    if (!isAuthorized(request)) {
+    if (!(await isAuthorized())) {
       return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
     }
     if (!isSameOriginRequest(request)) {

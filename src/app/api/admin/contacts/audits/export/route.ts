@@ -1,3 +1,4 @@
+import { denyUnlessAdminSession } from "../../../../../../core/security/adminSession";
 import { ContactRepository } from "../../../../../../infrastructure/repositories/ContactRepository";
 
 const contactRepository = new ContactRepository();
@@ -21,6 +22,8 @@ function formatStatus(value: "new" | "in_progress" | "closed" | null): string {
 }
 
 export async function GET(request: Request) {
+  const denied = await denyUnlessAdminSession();
+  if (denied) return denied;
   try {
     const { searchParams } = new URL(request.url);
     const contactId = Number(searchParams.get("contactId") || "0");

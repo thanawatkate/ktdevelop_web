@@ -13,23 +13,17 @@ const intlMiddleware = createMiddleware({
   localeDetection: false,
 });
 
-function getProvidedToken(request: NextRequest): string | null {
-  const bearerToken = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "").trim();
-  const headerToken = request.headers.get("x-admin-token")?.trim();
-  const cookieToken = request.cookies.get(ADMIN_COOKIE_NAME)?.value?.trim();
-
-  return bearerToken || headerToken || cookieToken || null;
-}
-
 function isAdminAuthorized(request: NextRequest): boolean {
-  const providedToken = getProvidedToken(request);
-  return isSessionAuthorizedByValue(providedToken);
+  return isSessionAuthorizedByValue(request.cookies.get(ADMIN_COOKIE_NAME)?.value?.trim() || null);
 }
 
-function usesCookieOnlyAuth(request: NextRequest): boolean {
-  const bearerToken = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "").trim();
-  const headerToken = request.headers.get("x-admin-token")?.trim();
-  return !bearerToken && !headerToken;
+function isPublicAdminPath(pathname: string): boolean {
+  return (
+    pathname.includes("/admin/forgot-password") ||
+    pathname.includes("/admin/reset-password") ||
+    pathname.startsWith("/api/admin/password/") ||
+    pathname === "/api/admin/login/2fa"
+  );
 }
 
 function isMutatingMethod(method: string): boolean {
@@ -47,6 +41,10 @@ export function middleware(request: NextRequest) {
     return intlMiddleware(request);
   }
 
+  if (isPublicAdminPath(pathname)) {
+    return intlMiddleware(request);
+  }
+
   if (pathname === "/admin" || pathname.startsWith("/admin/")) {
     if (!isAdminAuthorized(request)) {
       const loginUrl = request.nextUrl.clone();
@@ -61,7 +59,7 @@ export function middleware(request: NextRequest) {
     if (!isAdminAuthorized(request)) {
       return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
     }
-    if (isMutatingMethod(request.method) && usesCookieOnlyAuth(request) && !isSameOriginRequest(request)) {
+    if (isMutatingMethod(request.method) && !isSameOriginRequest(request)) {
       return NextResponse.json({ success: false, error: "Invalid request origin." }, { status: 403 });
     }
   }

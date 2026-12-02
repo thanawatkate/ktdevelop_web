@@ -16,6 +16,8 @@ Corporate portfolio + contact site with an admin panel. Next.js 15 (App Router) 
 
 ESLint is not installed, so `npm run lint` does not work. Use `tsc` + vitest as the check.
 
+Run vitest from PowerShell (path `D:\...`). From git-bash the lowercase `d:/` path loads vitest twice and every file fails with "Cannot read properties of undefined (reading 'config')". That is not a code failure.
+
 ## Layout
 
 - `src/app` routes: `[locale]` public pages (th/en), `admin` (login + `(dashboard)`), `api/*`, `setup` (web installer)

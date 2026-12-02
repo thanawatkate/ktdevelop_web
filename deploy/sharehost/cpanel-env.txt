@@ -4,5 +4,16 @@ COOKIE_SECURE=false
 NEXT_TELEMETRY_DISABLED=1
 SETUP_SECRET=replace-with-12-plus-chars
 ADMIN_SESSION_SECRET=replace-with-16-plus-chars
+# Encrypts admin 2FA secrets: 64 hex chars. Generate with:
+#   node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+# WARNING: losing or changing this key disables all enrolled 2FA.
+ADMIN_2FA_ENCRYPTION_KEY=replace-with-64-hex-chars
 NEXT_PUBLIC_BASE_PATH=
+# REQUIRED for password-reset emails (link is built from this value)
 NEXT_PUBLIC_SITE_URL=http://ktdevelop.com
+# SMTP_* REQUIRED for password-reset emails
+SMTP_HOST=mail.example.com
+SMTP_PORT=587
+SMTP_USER=noreply@example.com
+SMTP_PASS=replace-with-smtp-password
+SMTP_FROM=KT Develop <noreply@example.com>

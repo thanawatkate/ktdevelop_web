@@ -9,40 +9,34 @@ import { extensionForDocumentMime, extensionForImageMime, matchesDocumentSignatu
 
 const original = {
   session: process.env.ADMIN_SESSION_SECRET,
-  token: process.env.ADMIN_ACCESS_TOKEN,
   cookieSecure: process.env.COOKIE_SECURE,
 };
 
 afterEach(() => {
   process.env.ADMIN_SESSION_SECRET = original.session;
-  process.env.ADMIN_ACCESS_TOKEN = original.token;
   process.env.COOKIE_SECURE = original.cookieSecure;
 });
 
 describe("admin session", () => {
   it("signs and verifies a session token", () => {
     process.env.ADMIN_SESSION_SECRET = "production-session-secret";
-    const token = createAdminSessionValue("editor");
+    const token = createAdminSessionValue("editor", 7, 3);
     expect(token).toBeTruthy();
     expect(isSessionAuthorizedByValue(token)).toBe(true);
     expect(parseAdminSession(token)?.actor).toBe("editor");
+    expect(parseAdminSession(token)?.uid).toBe(7);
+    expect(parseAdminSession(token)?.sv).toBe(3);
   });
 
   it("rejects a tampered session token", () => {
     process.env.ADMIN_SESSION_SECRET = "production-session-secret";
-    const token = createAdminSessionValue("editor");
+    const token = createAdminSessionValue("editor", 7, 3);
     expect(isSessionAuthorizedByValue(`${token}x`)).toBe(false);
   });
 
   it("does not treat the raw session secret as a valid cookie", () => {
     process.env.ADMIN_SESSION_SECRET = "production-session-secret";
     expect(isSessionAuthorizedByValue("production-session-secret")).toBe(false);
-  });
-
-  it("accepts a configured API access token", () => {
-    process.env.ADMIN_SESSION_SECRET = "production-session-secret";
-    process.env.ADMIN_ACCESS_TOKEN = "static-api-token-value";
-    expect(isSessionAuthorizedByValue("static-api-token-value")).toBe(true);
   });
 
   it("uses HTTPS forwarded proto for secure cookies", () => {

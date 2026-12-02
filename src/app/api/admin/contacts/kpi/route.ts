@@ -1,3 +1,4 @@
+import { denyUnlessAdminSession } from "../../../../../core/security/adminSession";
 import { NextResponse } from "next/server";
 import { ContactRepository } from "../../../../../infrastructure/repositories/ContactRepository";
 
@@ -9,6 +10,8 @@ function getSlaDays(): number {
 }
 
 export async function GET() {
+  const denied = await denyUnlessAdminSession();
+  if (denied) return denied;
   try {
     const slaDays = getSlaDays();
     const data = await contactRepository.getLeadKpi(slaDays);

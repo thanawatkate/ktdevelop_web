@@ -14,7 +14,13 @@ import {
   type SetupPageStatus,
 } from "../../core/setup/setupGuard";
 import { dbPool, reconfigureDbPoolFromEnv } from "../db";
-import { SETUP_SCHEMA_STATEMENTS, WEB_SETUP_LOCK_NAME, WEB_SETUP_MIGRATION_NAME } from "./setupSchema";
+import {
+  ADMIN_2FA_COLUMNS_ALTER,
+  SETUP_SCHEMA_STATEMENTS,
+  WEB_SETUP_EXTRA_MIGRATIONS,
+  WEB_SETUP_LOCK_NAME,
+  WEB_SETUP_MIGRATION_NAME,
+} from "./setupSchema";
 import defaultContent from "./defaultContent.json";
 
 export type SetupStatus = SetupPageStatus;
@@ -190,6 +196,10 @@ export async function persistSetupEnv(input: SetupDbConfig): Promise<void> {
     updates.ADMIN_SESSION_SECRET = randomBytes(32).toString("hex");
   }
 
+  if (!/^[0-9a-fA-F]{64}$/.test(process.env.ADMIN_2FA_ENCRYPTION_KEY?.trim() ?? "")) {
+    updates.ADMIN_2FA_ENCRYPTION_KEY = randomBytes(32).toString("hex");
+  }
+
   await writeEnvUpdates(updates);
   applyEnvUpdates(updates);
   await reconfigureDbPoolFromEnv();
@@ -219,12 +229,22 @@ export async function runWebSetup(input: SetupDbConfig & { username: string; ema
       await conn.query(sql);
     }
 
-    const [existingMigrations] = await conn.query<RowDataPacket[]>(
-      "SELECT id FROM migrations WHERE name = ? LIMIT 1",
-      [WEB_SETUP_MIGRATION_NAME]
+    const [columnRows] = await conn.query<RowDataPacket[]>(
+      `SELECT COLUMN_NAME FROM information_schema.COLUMNS
+       WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'admin_users' AND COLUMN_NAME = 'session_version'`
     );
-    if (existingMigrations.length === 0) {
-      await conn.query("INSERT INTO migrations (name, run_on) VALUES (?, NOW())", [WEB_SETUP_MIGRATION_NAME]);
+    if (columnRows.length === 0) {
+      await conn.query(ADMIN_2FA_COLUMNS_ALTER);
+    }
+
+    for (const migrationName of [WEB_SETUP_MIGRATION_NAME, ...WEB_SETUP_EXTRA_MIGRATIONS]) {
+      const [existingMigrations] = await conn.query<RowDataPacket[]>(
+        "SELECT id FROM migrations WHERE name = ? LIMIT 1",
+        [migrationName]
+      );
+      if (existingMigrations.length === 0) {
+        await conn.query("INSERT INTO migrations (name, run_on) VALUES (?, NOW())", [migrationName]);
+      }
     }
 
     await seedDefaultContent(conn);

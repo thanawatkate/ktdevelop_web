@@ -79,6 +79,7 @@ function writeProductionPackageJson() {
       "next-intl": "4.14.2",
       nodemailer: "10.0.0",
       react: "19.2.8",
+      qrcode: "1.5.4",
       "react-dom": "19.2.8",
     },
   };
@@ -143,6 +144,8 @@ fs.copyFileSync(path.join(root, "deploy", "sharehost", "DEPLOY-TH.md"), path.joi
 fs.copyFileSync(path.join(root, "deploy", "sharehost", "cpanel-env.txt"), path.join(outDir, "cpanel-env.txt"));
 fs.copyFileSync(path.join(root, "deploy", "sharehost", "public_html.htaccess.example"), path.join(outDir, "public_html.htaccess.example"));
 fs.copyFileSync(path.join(root, ".env.example"), path.join(outDir, ".env.example"));
+fs.mkdirSync(path.join(outDir, "scripts"), { recursive: true });
+fs.copyFileSync(path.join(root, "scripts", "admin-reset-2fa.js"), path.join(outDir, "scripts", "admin-reset-2fa.js"));
 stripSecrets(outDir);
 assertNoNodeModules(outDir);
 

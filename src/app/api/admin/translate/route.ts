@@ -1,3 +1,4 @@
+import { denyUnlessAdminSession } from "../../../../core/security/adminSession";
 import { NextResponse } from "next/server";
 import { translate } from "@vitalets/google-translate-api";
 import { checkRateLimit, getClientIp, RATE_LIMITS } from "../../../../lib/rateLimit";
@@ -19,6 +20,8 @@ const ALLOWED_LANGUAGES = new Set(["th", "en"]);
  * This is an unofficial client; keep usage admin-only and rate-limited.
  */
 export async function POST(request: Request) {
+  const denied = await denyUnlessAdminSession();
+  if (denied) return denied;
   try {
     if (!isSameOriginRequest(request)) {
       return NextResponse.json({ success: false, error: "Invalid request origin." }, { status: 403 });

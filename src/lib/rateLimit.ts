@@ -27,6 +27,16 @@ export const RATE_LIMITS = {
   adminLogin: { maxRequests: 5, windowMs: 15 * 60 * 1000 } satisfies RateLimitConfig,
   /** Web installer: 5 attempts per 15 minutes */
   webSetup: { maxRequests: 5, windowMs: 15 * 60 * 1000 } satisfies RateLimitConfig,
+  /** Admin 2FA verification / sensitive security actions: 5 attempts per 15 minutes */
+  adminTwoFactor: { maxRequests: 5, windowMs: 15 * 60 * 1000 } satisfies RateLimitConfig,
+  /** Admin 2FA management (setup/enable/disable/recovery): 10 per 15 minutes */
+  adminSecurity: { maxRequests: 10, windowMs: 15 * 60 * 1000 } satisfies RateLimitConfig,
+  /** Forgot-password per IP: 5 per 15 minutes */
+  passwordForgotIp: { maxRequests: 5, windowMs: 15 * 60 * 1000 } satisfies RateLimitConfig,
+  /** Forgot-password per email: 3 per hour */
+  passwordForgotEmail: { maxRequests: 3, windowMs: 60 * 60 * 1000 } satisfies RateLimitConfig,
+  /** Password reset confirm per IP: 5 per 15 minutes */
+  passwordReset: { maxRequests: 5, windowMs: 15 * 60 * 1000 } satisfies RateLimitConfig,
   /** Admin translate helper: 30 requests per 10 minutes */
   translate: { maxRequests: 30, windowMs: 10 * 60 * 1000 } satisfies RateLimitConfig,
 } as const;
@@ -54,6 +64,28 @@ export function checkRateLimit(key: string, config: RateLimitConfig): boolean {
   entry.timestamps.push(now);
   store.set(key, entry);
   return true; // Request allowed
+}
+
+/** Read-only check: true if the key already used up its budget (does not record a hit). */
+export function isRateLimited(key: string, config: RateLimitConfig): boolean {
+  const windowStart = Date.now() - config.windowMs;
+  const entry = store.get(key);
+  if (!entry) {
+    return false;
+  }
+  return entry.timestamps.filter((ts) => ts > windowStart).length >= config.maxRequests;
+}
+
+/** Records one hit (e.g. a failed attempt) without checking the limit. */
+export function recordRateLimitHit(key: string): void {
+  const entry = store.get(key) ?? { timestamps: [] };
+  entry.timestamps.push(Date.now());
+  store.set(key, entry);
+}
+
+/** Forgets all hits for a key (e.g. after a successful verification). */
+export function clearRateLimit(key: string): void {
+  store.delete(key);
 }
 
 /**
@@ -88,12 +120,7 @@ if (typeof setInterval !== "undefined") {
           (ts) =>
             ts <=
             now -
-              Math.max(
-                RATE_LIMITS.contactForm.windowMs,
-                RATE_LIMITS.adminLogin.windowMs,
-                RATE_LIMITS.webSetup.windowMs,
-                RATE_LIMITS.translate.windowMs
-              )
+              Math.max(...Object.values(RATE_LIMITS).map((limit) => limit.windowMs))
         )
       ) {
         store.delete(key);

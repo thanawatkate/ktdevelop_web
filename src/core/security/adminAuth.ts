@@ -18,7 +18,7 @@ function timingSafeStringEqual(a: string, b: string): boolean {
 }
 
 export function getAdminSessionSecret(): string | null {
-  const secret = process.env.ADMIN_SESSION_SECRET?.trim() || process.env.ADMIN_ACCESS_TOKEN?.trim() || null;
+  const secret = process.env.ADMIN_SESSION_SECRET?.trim() || null;
   if (!secret || secret.length < ADMIN_SESSION_SECRET_MIN_LENGTH) {
     return null;
   }
@@ -31,10 +31,6 @@ export function getConfiguredAdminUsername(): string | null {
 
 export function getConfiguredAdminPassword(): string | null {
   return process.env.ADMIN_PASSWORD?.trim() || null;
-}
-
-export function getConfiguredAdminToken(): string | null {
-  return process.env.ADMIN_ACCESS_TOKEN?.trim() || null;
 }
 
 export function getAllowedGoogleEmails(): string[] {
@@ -76,19 +72,26 @@ export function shouldUseSecureCookies(request?: Request): boolean {
   return process.env.NODE_ENV === "production";
 }
 
-export function createAdminSessionValue(actor: string): string | null {
+export function createAdminSessionValue(actor: string, uid: number, sessionVersion: number): string | null {
   const secret = getAdminSessionSecret();
   if (!secret) {
     return null;
   }
   const safeActor = sanitizeActor(actor);
   const exp = Date.now() + ADMIN_SESSION_MAX_AGE * 1000;
-  const payload = `${Buffer.from(safeActor, "utf8").toString("base64url")}.${exp}`;
+  const payload = `${Buffer.from(safeActor, "utf8").toString("base64url")}.${uid}.${sessionVersion}.${exp}`;
   const signature = createHmac("sha256", secret).update(payload).digest("base64url");
   return `${payload}.${signature}`;
 }
 
-export function parseAdminSession(token: string | null): { actor: string; exp: number } | null {
+export interface ParsedAdminSession {
+  actor: string;
+  exp: number;
+  uid: number;
+  sv: number;
+}
+
+export function parseAdminSession(token: string | null): ParsedAdminSession | null {
   const secret = getAdminSessionSecret();
   if (!secret || !token) {
     return null;
@@ -107,43 +110,116 @@ export function parseAdminSession(token: string | null): { actor: string; exp: n
   }
 
   const parts = payload.split(".");
-  if (parts.length !== 2) {
+  if (parts.length !== 4) {
     return null;
   }
 
-  const exp = Number(parts[1]);
+  const uid = Number(parts[1]);
+  const sv = Number(parts[2]);
+  const exp = Number(parts[3]);
+  if (!Number.isInteger(uid) || uid <= 0 || !Number.isInteger(sv) || sv < 0) {
+    return null;
+  }
   if (!Number.isFinite(exp) || exp < Date.now()) {
     return null;
   }
 
   try {
     const actor = Buffer.from(parts[0], "base64url").toString("utf8");
-    return { actor: sanitizeActor(actor), exp };
+    return { actor: sanitizeActor(actor), exp, uid, sv };
   } catch {
     return null;
   }
-}
-
-export function validateTokenLogin(token: string): boolean {
-  const configuredToken = getConfiguredAdminToken();
-  if (!configuredToken || configuredToken.length < 12) {
-    return false;
-  }
-  return timingSafeStringEqual(token, configuredToken);
 }
 
 export function isSessionAuthorizedByValue(provided: string | null): boolean {
   if (!provided) {
     return false;
   }
-  if (validateTokenLogin(provided)) {
-    return true;
-  }
   return parseAdminSession(provided) !== null;
 }
 
-export function applyAdminSessionCookies(response: NextResponse, actor: string, request?: Request): boolean {
-  const token = createAdminSessionValue(actor);
+export const ADMIN_2FA_PENDING_COOKIE_NAME = "admin_2fa_pending";
+export const ADMIN_2FA_PENDING_MAX_AGE = 60 * 5;
+const PENDING_PURPOSE = "admin-2fa-pending:v1:";
+
+function signPending(payload: string, secret: string): string {
+  return createHmac("sha256", secret).update(`${PENDING_PURPOSE}${payload}`).digest("base64url");
+}
+
+/** Short-lived token proving the password step passed; never valid as a session. */
+export function createPending2faValue(uid: number, actor: string): string | null {
+  const secret = getAdminSessionSecret();
+  if (!secret) {
+    return null;
+  }
+  const exp = Date.now() + ADMIN_2FA_PENDING_MAX_AGE * 1000;
+  const payload = `${uid}.${Buffer.from(sanitizeActor(actor), "utf8").toString("base64url")}.${exp}`;
+  return `${payload}.${signPending(payload, secret)}`;
+}
+
+export function parsePending2faValue(token: string | null | undefined): { uid: number; actor: string } | null {
+  const secret = getAdminSessionSecret();
+  if (!secret || !token) {
+    return null;
+  }
+  const lastDot = token.lastIndexOf(".");
+  if (lastDot <= 0) {
+    return null;
+  }
+  const payload = token.slice(0, lastDot);
+  if (!timingSafeStringEqual(token.slice(lastDot + 1), signPending(payload, secret))) {
+    return null;
+  }
+  const parts = payload.split(".");
+  if (parts.length !== 3) {
+    return null;
+  }
+  const uid = Number(parts[0]);
+  const exp = Number(parts[2]);
+  if (!Number.isInteger(uid) || uid <= 0 || !Number.isFinite(exp) || exp < Date.now()) {
+    return null;
+  }
+  return { uid, actor: sanitizeActor(Buffer.from(parts[1], "base64url").toString("utf8")) };
+}
+
+export function applyPending2faCookie(response: NextResponse, uid: number, actor: string, request?: Request): boolean {
+  const token = createPending2faValue(uid, actor);
+  if (!token) {
+    return false;
+  }
+  response.cookies.set({
+    name: ADMIN_2FA_PENDING_COOKIE_NAME,
+    value: token,
+    httpOnly: true,
+    sameSite: "strict",
+    secure: shouldUseSecureCookies(request),
+    path: getBasePath() || "/",
+    maxAge: ADMIN_2FA_PENDING_MAX_AGE,
+  });
+  return true;
+}
+
+export function clearPending2faCookie(response: NextResponse, request?: Request): void {
+  response.cookies.set({
+    name: ADMIN_2FA_PENDING_COOKIE_NAME,
+    value: "",
+    httpOnly: true,
+    sameSite: "strict",
+    secure: shouldUseSecureCookies(request),
+    path: getBasePath() || "/",
+    maxAge: 0,
+  });
+}
+
+export function applyAdminSessionCookies(
+  response: NextResponse,
+  actor: string,
+  uid: number,
+  sessionVersion: number,
+  request?: Request
+): boolean {
+  const token = createAdminSessionValue(actor, uid, sessionVersion);
   if (!token) {
     return false;
   }

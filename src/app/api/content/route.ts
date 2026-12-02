@@ -1,37 +1,13 @@
 import { NextResponse } from "next/server";
 import { ContentRepository } from "../../../infrastructure/repositories/ContentRepository";
-import { ADMIN_COOKIE_NAME, isSessionAuthorizedByValue } from "../../../core/security/adminAuth";
+import { requireAdminSession } from "../../../core/security/adminSession";
 import { publicErrorMessage } from "../../../lib/publicError";
 import { isSameOriginRequest } from "../../../lib/sameOrigin";
 
 const contentRepository = new ContentRepository();
 
-function readCookieValue(cookieHeader: string | null, cookieName: string): string | null {
-  if (!cookieHeader) {
-    return null;
-  }
-
-  const parts = cookieHeader.split(";");
-  for (const rawPart of parts) {
-    const part = rawPart.trim();
-    if (part.startsWith(`${cookieName}=`)) {
-      return decodeURIComponent(part.slice(cookieName.length + 1)).trim();
-    }
-  }
-
-  return null;
-}
-
-function getProvidedToken(request: Request): string | null {
-  const bearerToken = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "").trim() || null;
-  const headerToken = request.headers.get("x-admin-token")?.trim() || null;
-  const cookieToken = readCookieValue(request.headers.get("cookie"), ADMIN_COOKIE_NAME);
-  return bearerToken || headerToken || cookieToken;
-}
-
-function isAuthorized(request: Request): boolean {
-  const providedToken = getProvidedToken(request);
-  return isSessionAuthorizedByValue(providedToken);
+async function isAuthorized(): Promise<boolean> {
+  return (await requireAdminSession()) !== null;
 }
 
 export async function GET(request: Request) {
@@ -74,7 +50,7 @@ interface UpdateContentPayload {
 
 export async function PATCH(request: Request) {
   try {
-    if (!isAuthorized(request)) {
+    if (!(await isAuthorized())) {
       return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
     }
     if (!isSameOriginRequest(request)) {

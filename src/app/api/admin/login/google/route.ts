@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
 import {
   applyAdminSessionCookies,
+  applyPending2faCookie,
   getAdminSessionSecret,
   getAllowedGoogleEmails,
 } from "../../../../../core/security/adminAuth";
-import { isDbAdminEmailAllowed } from "../../../../../core/security/adminUserAuth";
+import { findDbAdminByEmail } from "../../../../../core/security/adminUserAuth";
 import { checkRateLimit, getClientIp, RATE_LIMITS } from "../../../../../lib/rateLimit";
 import { isSameOriginRequest } from "../../../../../lib/sameOrigin";
 
@@ -89,15 +90,24 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, error: "This Google account is not allowed." }, { status: 403 });
     }
 
-    const isDbAllowed = await isDbAdminEmailAllowed(email);
-    if (!isDbAllowed) {
+    const dbUser = await findDbAdminByEmail(email);
+    if (!dbUser) {
       return NextResponse.json({ success: false, error: "This Google account is not registered as admin." }, { status: 403 });
     }
 
     const actor = (tokenInfo.name || email).trim().slice(0, 80) || "admin";
+
+    if (dbUser.totp_enabled) {
+      const pending = NextResponse.json({ success: true, requires2fa: true });
+      if (!applyPending2faCookie(pending, dbUser.id, actor, request)) {
+        return NextResponse.json({ success: false, error: "Server is not configured for admin login." }, { status: 500 });
+      }
+      return pending;
+    }
+
     const response = NextResponse.json({ success: true, message: "Authenticated", actor });
 
-    if (!applyAdminSessionCookies(response, actor, request)) {
+    if (!applyAdminSessionCookies(response, actor, dbUser.id, Number(dbUser.session_version), request)) {
       return NextResponse.json({ success: false, error: "Server is not configured for admin login." }, { status: 500 });
     }
 

@@ -1,11 +1,9 @@
 import { redirect } from "next/navigation";
-import { cookies } from "next/headers";
 import { AdminLoginForm } from "../../../components/admin/AdminLoginForm";
-import { isSessionAuthorizedByValue } from "../../../core/security/adminAuth";
+import { requireAdminSession } from "../../../core/security/adminSession";
 
 export default async function AdminLoginPage() {
-  const providedToken = (await cookies()).get("admin_session")?.value?.trim() || null;
-  const isAuthorized = isSessionAuthorizedByValue(providedToken);
+  const isAuthorized = (await requireAdminSession()) !== null;
 
   if (isAuthorized) {
     redirect("/admin");

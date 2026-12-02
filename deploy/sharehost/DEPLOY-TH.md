@@ -99,6 +99,24 @@ CloudLinux จะสร้าง `node_modules` เป็น symlink ไป virt
 - `/admin` ส่งไปหน้า login
 - อัปโหลดไฟล์ในแอดมินแล้วรูปโชว์
 
+## รีเซ็ตรหัสผ่านทางอีเมล และ 2FA (Authenticator)
+
+**Environment ที่ต้องมีเพิ่ม** (ดู `cpanel-env.txt`)
+- `ADMIN_2FA_ENCRYPTION_KEY` คีย์ hex 64 ตัว สร้างด้วย `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` — ถ้าคีย์หาย/เปลี่ยน 2FA ที่เปิดไว้ทั้งหมดจะใช้ไม่ได้ (ตัวติดตั้งผ่านเว็บสร้างให้อัตโนมัติ)
+- `NEXT_PUBLIC_SITE_URL` และ `SMTP_*` ต้องตั้งให้ถูกต้อง ไม่เช่นนั้นอีเมลลืมรหัสผ่านจะไม่ถูกส่ง
+
+**รัน migration ใหม่** (`20261201000001-admin-2fa-password-reset`) หลังอัปโหลดแพ็กเกจใหม่ และกด Run NPM Install (มี dependency ใหม่ `qrcode`)  
+ถ้าไม่มี SSH ให้ใช้เครื่องคุณชี้ DB ระยะไกลแล้ว `npm run db:migrate:prod` หน้าล็อกอินจะใช้ไม่ได้จนกว่าจะรัน migration นี้ (ติดตั้งใหม่ผ่านหน้าเว็บ `/setup` ไม่ต้องรัน เพราะตัวติดตั้งสร้างตารางและบันทึก migration ให้แล้ว)
+
+**ผู้ดูแลล็อกตัวเองออก (เสีย Authenticator และ recovery code หมด)**  
+รันผ่าน SSH ในโฟลเดอร์แอป (หลัง `source` virtualenv ของ Node.js App):
+
+```
+node scripts/admin-reset-2fa.js อีเมลหรือชื่อผู้ใช้
+```
+
+สคริปต์จะล้าง 2FA และ recovery code ของผู้ใช้นั้น และบังคับล็อกอินใหม่ทุกอุปกรณ์ จากนั้นเข้า `/admin/security` เพื่อเปิด 2FA ใหม่
+
 ## ถ้าติดปัญหา
 
 **ไม่มีเมนู Node.js**  
