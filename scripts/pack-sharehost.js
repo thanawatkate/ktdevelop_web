@@ -75,13 +75,15 @@ function writeProductionPackageJson() {
     dependencies: {
       bcryptjs: "3.0.3",
       mysql2: "3.24.3",
-      next: "15.5.25",
+      next: "15.5.29",
       "next-intl": "4.14.2",
-      nodemailer: "10.0.0",
+      nodemailer: "10.6.2",
       react: "19.2.8",
       qrcode: "1.5.4",
       "react-dom": "19.2.8",
     },
+    // next pins a vulnerable postcss; keep the host install patched too.
+    overrides: pkg.overrides,
   };
   fs.writeFileSync(path.join(outDir, "package.json"), `${JSON.stringify(productionPackage, null, 2)}\n`);
 }
